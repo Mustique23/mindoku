@@ -15,6 +15,9 @@ type SudokuCellProps = {
   isPeer: boolean;
   isSameNumber: boolean;
   isConflict: boolean;
+  isCoachHighlight: boolean;
+  isCoachCandidate: boolean;
+  isCoachSelected: boolean;
   isCompletionPulse: boolean;
   errorFeedbackToken: number;
   completionPulseToken: number;
@@ -31,6 +34,9 @@ export function SudokuCell({
   isPeer,
   isSameNumber,
   isConflict,
+  isCoachHighlight,
+  isCoachCandidate,
+  isCoachSelected,
   isCompletionPulse,
   errorFeedbackToken,
   completionPulseToken,
@@ -60,6 +66,9 @@ export function SudokuCell({
         row === 2 || row === 5 ? "border-b-primary/45" : "",
         isPeer && "bg-primary/8",
         isSameNumber && "bg-accent/14 text-accent-foreground",
+        isCoachHighlight && "bg-primary/12",
+        isCoachCandidate && "bg-warning/15 shadow-[inset_0_0_0_1px_hsl(var(--warning)_/_0.55)]",
+        isCoachSelected && "z-10 shadow-[inset_0_0_0_2px_hsl(var(--primary)),0_0_18px_rgb(129_140_248_/_0.2)]",
         isSelected && "z-10 bg-primary/20 shadow-[inset_0_0_0_2px_hsl(var(--primary))]",
         isConflict && "bg-destructive/16 text-destructive shadow-[inset_0_0_0_2px_hsl(var(--destructive))]",
         isComplete && value && "bg-success/10",

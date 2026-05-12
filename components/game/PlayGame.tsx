@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { Gauge, Lightbulb, Medal, Timer, TriangleAlert } from "lucide-react";
 
+import { AiCoachPanel } from "@/components/ai/AiCoachPanel";
 import { GameControls } from "@/components/game/GameControls";
 import { GameResultModal } from "@/components/game/GameResultModal";
 import { GameTimer, formatTime } from "@/components/game/GameTimer";
@@ -21,6 +22,7 @@ import {
 } from "@/lib/sudoku/puzzles";
 import { getDailyStreak } from "@/lib/daily/progress";
 import { calculateBrainScore } from "@/lib/scoring/brainScore";
+import { explainSelectedCell, type CoachExplanation } from "@/lib/sudoku/coach";
 import { cn } from "@/lib/utils";
 import { useGameStore } from "@/store/gameStore";
 
@@ -29,6 +31,7 @@ export function PlayGame() {
     currentPuzzle,
     selectedDifficulty,
     board,
+    solution,
     givenCells,
     selectedIndex,
     mistakes,
@@ -38,7 +41,13 @@ export function PlayGame() {
     initializeGeneratedPuzzle,
     setDifficulty,
     startNewPuzzle,
+    useHint,
   } = useGameStore();
+  const [coachState, setCoachState] = useState<{
+    boardKey: string;
+    explanation: CoachExplanation;
+    puzzleId: string;
+  } | null>(null);
 
   useEffect(() => {
     initializeGeneratedPuzzle();
@@ -51,6 +60,13 @@ export function PlayGame() {
   }, [currentPuzzle.id, startNewPuzzle]);
 
   const selectedCellValue = selectedIndex === null ? null : board[selectedIndex];
+  const boardKey = useMemo(() => createBoardKey(board), [board]);
+  const coachExplanation =
+    coachState?.boardKey === boardKey &&
+    coachState.puzzleId === currentPuzzle.id &&
+    coachState.explanation.selectedIndex === selectedIndex
+      ? coachState.explanation
+      : null;
   const selectedCandidates = useMemo(() => {
     if (selectedIndex === null || board[selectedIndex]) {
       return [];
@@ -93,7 +109,7 @@ export function PlayGame() {
           </div>
 
           <div className="flex justify-center lg:justify-start">
-            <SudokuBoard />
+            <SudokuBoard coachExplanation={coachExplanation} />
           </div>
 
           <div className="mt-4 lg:hidden">
@@ -131,6 +147,20 @@ export function PlayGame() {
               <GameControls />
             </CardContent>
           </Card>
+
+          <AiCoachPanel
+            explanation={coachExplanation}
+            hasSelectedCell={selectedIndex !== null}
+            isComplete={isComplete}
+            onExplain={() =>
+              setCoachState({
+                boardKey,
+                explanation: explainSelectedCell(board, solution, selectedIndex),
+                puzzleId: currentPuzzle.id,
+              })
+            }
+            onUseHint={useHint}
+          />
 
           <Card>
             <CardHeader>
@@ -265,4 +295,8 @@ function PanelMetric({ label, value }: { label: string; value: string }) {
       <div className="mt-1 font-display text-xl font-semibold">{value}</div>
     </div>
   );
+}
+
+function createBoardKey(board: Array<number | null>) {
+  return board.map((value) => value ?? 0).join("");
 }

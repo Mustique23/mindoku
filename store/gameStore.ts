@@ -292,7 +292,14 @@ export const useGameStore = create<GameState>((set) => ({
         return state;
       }
 
-      const hintIndex = state.board.findIndex((value, index) => !state.givenCells[index] && !value);
+      const selectedIndex =
+        state.selectedIndex !== null &&
+        !state.givenCells[state.selectedIndex] &&
+        !state.board[state.selectedIndex]
+          ? state.selectedIndex
+          : null;
+      const hintIndex =
+        selectedIndex ?? state.board.findIndex((value, index) => !state.givenCells[index] && !value);
 
       if (hintIndex === -1) {
         return state;

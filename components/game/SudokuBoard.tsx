@@ -3,12 +3,13 @@
 import { useEffect, useMemo } from "react";
 
 import { SudokuCell } from "@/components/game/SudokuCell";
+import type { CoachExplanation } from "@/lib/sudoku/coach";
 import type { SudokuValue } from "@/lib/sudoku/puzzles";
 import { getBoxStart, getColumn, getConflictingIndexes, getRow } from "@/lib/sudoku/validator";
 import { cn } from "@/lib/utils";
 import { useGameStore } from "@/store/gameStore";
 
-export function SudokuBoard() {
+export function SudokuBoard({ coachExplanation }: { coachExplanation?: CoachExplanation | null }) {
   const {
     board,
     notes,
@@ -27,6 +28,14 @@ export function SudokuBoard() {
   const selectedRow = selectedIndex === null ? null : getRow(selectedIndex);
   const selectedColumn = selectedIndex === null ? null : getColumn(selectedIndex);
   const selectedBoxStart = selectedIndex === null ? null : getBoxStart(selectedIndex);
+  const coachHighlightSet = useMemo(
+    () => new Set(coachExplanation?.highlightIndexes ?? []),
+    [coachExplanation],
+  );
+  const coachCandidateSet = useMemo(
+    () => new Set(coachExplanation?.candidateIndexes ?? []),
+    [coachExplanation],
+  );
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -85,6 +94,9 @@ export function SudokuBoard() {
             isComplete={isComplete}
             isCompletionPulse={isCompletionPulse}
             isConflict={conflicts.has(index)}
+            isCoachCandidate={coachCandidateSet.has(index)}
+            isCoachHighlight={coachHighlightSet.has(index)}
+            isCoachSelected={coachExplanation?.selectedIndex === index}
             isGiven={givenCells[index]}
             isPeer={isPeer && !isSelected}
             isSameNumber={isSameNumber && !isSelected}
