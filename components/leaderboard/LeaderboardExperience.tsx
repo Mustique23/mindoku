@@ -43,9 +43,34 @@ const tabs: Array<{
 export function LeaderboardExperience() {
   const [activeTab, setActiveTab] = useState<LeaderboardScope>("today");
   const [viewModel, setViewModel] = useState<LeaderboardViewModel | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useEffect(() => {
-    window.queueMicrotask(() => setViewModel(getLeaderboardViewModel()));
+    let isMounted = true;
+
+    async function loadLeaderboard() {
+      try {
+        const nextViewModel = await getLeaderboardViewModel();
+
+        if (isMounted) {
+          setViewModel(nextViewModel);
+          setErrorMessage(null);
+        }
+      } catch (error) {
+        if (isMounted) {
+          setErrorMessage(
+            error instanceof Error ? error.message : "Leaderboard data could not be loaded.",
+          );
+          setViewModel(null);
+        }
+      }
+    }
+
+    void loadLeaderboard();
+
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   const entries = useMemo(() => {
@@ -117,7 +142,15 @@ export function LeaderboardExperience() {
           <CardContent className="p-0">
             {viewModel ? (
               <>
-                {!viewModel.hasCompletedToday && activeTab !== "global" && (
+                {!viewModel.isAuthenticated && (
+                  <LeaderboardNotice
+                    actionHref="/profile"
+                    actionLabel="Sign in"
+                    description="Real rankings are available after you create your training identity."
+                    title="Sign in to view leaderboard data."
+                  />
+                )}
+                {viewModel.isAuthenticated && !viewModel.hasCompletedToday && activeTab !== "global" && (
                   <div className="border-b border-border/70 bg-primary/10 p-4">
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                       <div>
@@ -134,8 +167,21 @@ export function LeaderboardExperience() {
                     </div>
                   </div>
                 )}
-                <LeaderboardTable entries={entries} />
+                {entries.length > 0 ? (
+                  <LeaderboardTable entries={entries} />
+                ) : (
+                  <LeaderboardEmptyState
+                    activeTab={activeTab}
+                    city={viewModel.city}
+                    isAuthenticated={viewModel.isAuthenticated}
+                  />
+                )}
               </>
+            ) : errorMessage ? (
+              <div className="p-6">
+                <div className="font-display text-lg font-semibold">Leaderboard is not ready yet.</div>
+                <p className="mt-2 text-sm leading-6 text-muted-foreground">{errorMessage}</p>
+              </div>
             ) : (
               <div className="p-6 text-sm text-muted-foreground">Loading rankings...</div>
             )}
@@ -165,7 +211,7 @@ export function LeaderboardExperience() {
                 {viewModel?.city ?? "Astana"}
               </div>
               <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                City ranking is local demo data for now. Profiles will make this personal later.
+                City ranking now uses saved Daily Challenge results from your profile city.
               </p>
             </CardContent>
           </Card>
@@ -173,6 +219,101 @@ export function LeaderboardExperience() {
       </section>
     </PageShell>
   );
+}
+
+function LeaderboardNotice({
+  actionHref,
+  actionLabel,
+  description,
+  title,
+}: {
+  actionHref: string;
+  actionLabel: string;
+  description: string;
+  title: string;
+}) {
+  return (
+    <div className="border-b border-border/70 bg-primary/10 p-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <div className="font-display text-base font-semibold">{title}</div>
+          <p className="mt-1 text-sm leading-6 text-muted-foreground">{description}</p>
+        </div>
+        <Button asChild>
+          <Link href={actionHref}>{actionLabel}</Link>
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function LeaderboardEmptyState({
+  activeTab,
+  city,
+  isAuthenticated,
+}: {
+  activeTab: LeaderboardScope;
+  city: string;
+  isAuthenticated: boolean;
+}) {
+  const copy = getEmptyStateCopy(activeTab, city, isAuthenticated);
+
+  return (
+    <div className="grid min-h-72 place-items-center p-6 text-center">
+      <div className="max-w-sm">
+        <div className="mx-auto grid h-11 w-11 place-items-center rounded-md bg-primary/10 text-primary">
+          <Trophy className="h-5 w-5" />
+        </div>
+        <div className="mt-4 font-display text-xl font-semibold">{copy.title}</div>
+        <p className="mt-2 text-sm leading-6 text-muted-foreground">{copy.description}</p>
+        {copy.actionHref && (
+          <Button asChild className="mt-5">
+            <Link href={copy.actionHref}>{copy.actionLabel}</Link>
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function getEmptyStateCopy(
+  activeTab: LeaderboardScope,
+  city: string,
+  isAuthenticated: boolean,
+) {
+  if (!isAuthenticated) {
+    return {
+      title: "Your rankings are waiting.",
+      description: "Create your training identity to view real daily results.",
+      actionHref: "/profile",
+      actionLabel: "Create profile",
+    };
+  }
+
+  if (activeTab === "global") {
+    return {
+      title: "No saved results yet.",
+      description: "The global board will fill as players complete Daily Challenge sessions.",
+      actionHref: "/daily",
+      actionLabel: "Start Daily Challenge",
+    };
+  }
+
+  if (activeTab === "city") {
+    return {
+      title: `${city} is quiet today.`,
+      description: "Complete the Daily Challenge to put your city on the board.",
+      actionHref: "/daily",
+      actionLabel: "Start Daily Challenge",
+    };
+  }
+
+  return {
+    title: "No results for today's challenge yet.",
+    description: "Finish the shared puzzle and become the first visible result.",
+    actionHref: "/daily",
+    actionLabel: "Start Daily Challenge",
+  };
 }
 
 function LeaderboardTable({ entries }: { entries: LeaderboardEntry[] }) {

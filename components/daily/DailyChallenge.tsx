@@ -33,6 +33,10 @@ import {
   type DailyResult,
   type DailyStreak,
 } from "@/lib/daily/progress";
+import {
+  saveDailyResultToSupabase,
+  type DailyResultSaveStatus,
+} from "@/lib/leaderboard/dailyResults";
 import { calculateBrainScore } from "@/lib/scoring/brainScore";
 import { getBrainSharpnessResultCopy } from "@/lib/scoring/resultCopy";
 import { getCandidates } from "@/lib/sudoku/candidates";
@@ -42,6 +46,7 @@ import { useGameStore } from "@/store/gameStore";
 export function DailyChallenge() {
   const router = useRouter();
   const hasSavedResult = useRef(false);
+  const hasSyncedStoredResult = useRef(false);
   const dateKey = useMemo(() => getLocalDateKey(), []);
   const displayDate = useMemo(() => getDisplayDate(dateKey), [dateKey]);
   const dailyPuzzle = useMemo(() => getTodayDailyPuzzle(dateKey), [dateKey]);
@@ -52,6 +57,7 @@ export function DailyChallenge() {
     lastCompletedDate: null,
   });
   const [showResult, setShowResult] = useState(false);
+  const [leaderboardStatus, setLeaderboardStatus] = useState<DailyResultSaveStatus | null>(null);
 
   const {
     currentPuzzle,
@@ -125,6 +131,9 @@ export function DailyChallenge() {
     setCompletedResult(savedResult);
     setStreak(nextStreak);
     setShowResult(true);
+    void saveDailyResultToSupabase(savedResult, nextStreak.currentStreak || 1).then(
+      setLeaderboardStatus,
+    );
   }, [
     completedResult,
     currentPuzzle.id,
@@ -141,10 +150,22 @@ export function DailyChallenge() {
     result.xpGained,
   ]);
 
+  useEffect(() => {
+    if (!completedResult || showResult || hasSyncedStoredResult.current) {
+      return;
+    }
+
+    hasSyncedStoredResult.current = true;
+    void saveDailyResultToSupabase(completedResult, streak.currentStreak || 1).then(
+      setLeaderboardStatus,
+    );
+  }, [completedResult, showResult, streak.currentStreak]);
+
   if (completedResult && !showResult) {
     return (
       <CompletedDailySummary
         displayDate={displayDate}
+        leaderboardStatus={leaderboardStatus}
         result={completedResult}
         streak={streak}
       />
@@ -267,10 +288,12 @@ export function DailyChallenge() {
 
 function CompletedDailySummary({
   displayDate,
+  leaderboardStatus,
   result,
   streak,
 }: {
   displayDate: string;
+  leaderboardStatus: DailyResultSaveStatus | null;
   result: DailyResult;
   streak: DailyStreak;
 }) {
@@ -342,6 +365,12 @@ function CompletedDailySummary({
               <Link href="/play">Train Again</Link>
             </Button>
           </div>
+
+          {leaderboardStatus && (
+            <div className="rounded-md border border-border/70 bg-background/45 px-4 py-3 text-sm leading-6 text-muted-foreground">
+              {leaderboardStatus.message}
+            </div>
+          )}
         </div>
       </motion.section>
     </PageShell>

@@ -1,12 +1,9 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+
 import { getLocalDateKey } from "@/lib/daily/challenge";
-import { getDailyResult, getDailyResults, getDailyStreak, type DailyResult } from "@/lib/daily/progress";
-import {
-  defaultCity,
-  getDemoLeaderboardPlayers,
-  getDemoSeed,
-  type DemoLeaderboardPlayer,
-} from "@/lib/leaderboard/demoData";
-import type { SudokuDifficulty } from "@/lib/sudoku/puzzles";
+import type { DailyResultRow } from "@/lib/leaderboard/dailyResults";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { difficultyOptions, type SudokuDifficulty } from "@/lib/sudoku/puzzles";
 
 export type LeaderboardScope = "today" | "global" | "city";
 
@@ -30,10 +27,10 @@ export type LeaderboardViewModel = {
   dateKey: string;
   city: string;
   hasCompletedToday: boolean;
-  latestUserResult: DailyResult | null;
   today: LeaderboardEntry[];
   global: LeaderboardEntry[];
   cityEntries: LeaderboardEntry[];
+  isAuthenticated: boolean;
 };
 
 const difficultyBonus: Record<SudokuDifficulty, number> = {
@@ -43,37 +40,43 @@ const difficultyBonus: Record<SudokuDifficulty, number> = {
   expert: 440,
 };
 
-export function getLeaderboardViewModel(dateKey = getLocalDateKey()): LeaderboardViewModel {
-  const city = defaultCity;
-  const todayResult = getDailyResult(dateKey);
-  const latestUserResult = getLatestDailyResult();
-  const streak = getDailyStreak();
-  const demoToday = getDemoLeaderboardPlayers().map((player, index) =>
-    createDemoEntry(player, dateKey, index, "today"),
-  );
-  const demoGlobal = getDemoLeaderboardPlayers().map((player, index) =>
-    createDemoEntry(player, dateKey, index, "global"),
-  );
-  const todayUserEntry = todayResult
-    ? createUserEntry(todayResult, streak.currentStreak || 1, city, "user-today")
-    : null;
-  const latestUserEntry = latestUserResult
-    ? createUserEntry(latestUserResult, streak.currentStreak || 1, city, "user-global")
-    : null;
-  const today = rankEntries([...demoToday, ...(todayUserEntry ? [todayUserEntry] : [])]);
-  const global = rankEntries([...demoGlobal, ...(latestUserEntry ? [latestUserEntry] : [])]);
-  const cityEntries = rankEntries(
-    [...demoToday.filter((entry) => entry.city === city), ...(todayUserEntry ? [todayUserEntry] : [])],
-  );
+export async function getLeaderboardViewModel(
+  dateKey = getLocalDateKey(),
+): Promise<LeaderboardViewModel> {
+  const supabase = createSupabaseBrowserClient();
+
+  if (!supabase) {
+    return emptyLeaderboardViewModel(dateKey, "Profile city", false);
+  }
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return emptyLeaderboardViewModel(dateKey, "Sign in", false);
+  }
+
+  const profile = await getCurrentProfile(supabase, user.id);
+  const city = profile?.city ?? "Choose city";
+  const [todayRows, globalRows, cityRows] = await Promise.all([
+    fetchTodayRows(supabase, dateKey),
+    fetchGlobalRows(supabase),
+    city === "Choose city" ? Promise.resolve([]) : fetchCityRows(supabase, city),
+  ]);
+
+  const today = rankEntries(todayRows.map((row) => createEntry(row, user.id)));
+  const global = rankEntries(getBestRowsByUser(globalRows).map((row) => createEntry(row, user.id)));
+  const cityEntries = rankEntries(cityRows.map((row) => createEntry(row, user.id)));
 
   return {
     dateKey,
     city,
-    hasCompletedToday: Boolean(todayResult),
-    latestUserResult,
+    hasCompletedToday: todayRows.some((row) => row.user_id === user.id),
     today,
     global,
     cityEntries,
+    isAuthenticated: true,
   };
 }
 
@@ -102,58 +105,21 @@ export function calculateLeaderboardScore({
   );
 }
 
-function createDemoEntry(
-  player: DemoLeaderboardPlayer,
-  dateKey: string,
-  index: number,
-  scope: LeaderboardScope,
-): Omit<LeaderboardEntry, "rank"> {
-  const seed = getDemoSeed(`${dateKey}-${player.id}-${scope}`);
-  const scoreShift = seededRange(seed, -3, 4);
-  const timeShift = seededRange(seed >> 2, -42, 54);
-  const accuracyShift = seededRange(seed >> 4, -2, 2);
-  const mistakesShift = seededRange(seed >> 6, 0, 1);
-  const hintsShift = seededRange(seed >> 8, 0, 1);
-  const globalBoost = scope === "global" ? 2 + (index % 4) : 0;
-  const brainScore = clamp(player.brainScoreBase + scoreShift + globalBoost, 40, 100);
-  const time = Math.max(210, player.timeBase + timeShift - globalBoost * 12);
-  const accuracy = clamp(player.accuracyBase + accuracyShift, 70, 100);
-  const mistakes = Math.max(0, player.mistakesBase + mistakesShift - (globalBoost > 3 ? 1 : 0));
-  const hintsUsed = Math.max(0, player.hintsBase + hintsShift - (globalBoost > 2 ? 1 : 0));
-  const streak = Math.max(1, player.streakBase + (scope === "global" ? index % 5 : 0));
+function createEntry(row: DailyResultRow, currentUserId: string): Omit<LeaderboardEntry, "rank"> {
+  const isCurrentUser = row.user_id === currentUserId;
 
   return withScore({
-    id: `${player.id}-${scope}`,
-    playerName: player.playerName,
-    city: player.city,
-    brainScore,
-    time,
-    accuracy,
-    mistakes,
-    hintsUsed,
-    difficulty: player.difficulty,
-    streak,
-  });
-}
-
-function createUserEntry(
-  result: DailyResult,
-  streak: number,
-  city: string,
-  id: string,
-): Omit<LeaderboardEntry, "rank"> {
-  return withScore({
-    id,
-    playerName: "You",
-    city,
-    brainScore: result.brainScore,
-    time: result.time,
-    accuracy: result.accuracy,
-    mistakes: result.mistakes,
-    hintsUsed: result.hintsUsed,
-    difficulty: result.difficulty,
-    streak,
-    isCurrentUser: true,
+    id: row.id,
+    playerName: isCurrentUser ? "You" : `Mindoku ${row.user_id.slice(0, 4)}`,
+    city: row.city,
+    brainScore: row.brain_sharpness,
+    time: row.solve_time_seconds,
+    accuracy: row.accuracy,
+    mistakes: row.mistakes,
+    hintsUsed: row.hints_used,
+    difficulty: normalizeDifficulty(row.difficulty),
+    streak: row.streak,
+    isCurrentUser,
   });
 }
 
@@ -166,30 +132,124 @@ function withScore(entry: Omit<LeaderboardEntry, "score" | "rank">): Omit<Leader
 
 function rankEntries(entries: Array<Omit<LeaderboardEntry, "rank">>): LeaderboardEntry[] {
   return [...entries]
-    .sort((first, second) => second.score - first.score)
+    .sort(
+      (first, second) =>
+        second.brainScore - first.brainScore ||
+        second.score - first.score ||
+        first.time - second.time,
+    )
     .map((entry, index) => ({
       ...entry,
       rank: index + 1,
     }));
 }
 
-function getLatestDailyResult() {
-  const results = Object.values(getDailyResults());
+async function fetchTodayRows(supabase: SupabaseClient, dateKey: string) {
+  const { data, error } = await supabase
+    .from("daily_results")
+    .select(dailyResultSelect)
+    .eq("challenge_date", dateKey)
+    .order("brain_sharpness", { ascending: false })
+    .order("solve_time_seconds", { ascending: true })
+    .limit(100)
+    .returns<DailyResultRow[]>();
 
-  if (results.length === 0) {
-    return null;
+  if (error) {
+    throw new Error(error.message);
   }
 
-  return results.sort((first, second) => second.completedAt.localeCompare(first.completedAt))[0];
+  return data ?? [];
 }
 
-function seededRange(seed: number, min: number, max: number) {
-  const range = max - min + 1;
-  const normalized = Math.abs(seed) % range;
+async function fetchGlobalRows(supabase: SupabaseClient) {
+  const { data, error } = await supabase
+    .from("daily_results")
+    .select(dailyResultSelect)
+    .order("brain_sharpness", { ascending: false })
+    .order("solve_time_seconds", { ascending: true })
+    .limit(500)
+    .returns<DailyResultRow[]>();
 
-  return min + normalized;
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  return data ?? [];
 }
 
-function clamp(value: number, min: number, max: number) {
-  return Math.min(max, Math.max(min, value));
+async function fetchCityRows(supabase: SupabaseClient, city: string) {
+  const { data, error } = await supabase
+    .from("daily_results")
+    .select(dailyResultSelect)
+    .eq("city", city)
+    .order("brain_sharpness", { ascending: false })
+    .order("solve_time_seconds", { ascending: true })
+    .limit(100)
+    .returns<DailyResultRow[]>();
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  return data ?? [];
 }
+
+async function getCurrentProfile(supabase: SupabaseClient, userId: string) {
+  const { data, error } = await supabase
+    .from("profiles")
+    .select("city")
+    .eq("id", userId)
+    .maybeSingle<{ city: string }>();
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  return data;
+}
+
+function getBestRowsByUser(rows: DailyResultRow[]) {
+  const bestRows = new Map<string, DailyResultRow>();
+
+  rows.forEach((row) => {
+    const existingRow = bestRows.get(row.user_id);
+
+    if (
+      !existingRow ||
+      row.brain_sharpness > existingRow.brain_sharpness ||
+      (row.brain_sharpness === existingRow.brain_sharpness &&
+        row.solve_time_seconds < existingRow.solve_time_seconds)
+    ) {
+      bestRows.set(row.user_id, row);
+    }
+  });
+
+  return [...bestRows.values()];
+}
+
+function normalizeDifficulty(difficulty: string): SudokuDifficulty {
+  if (difficultyOptions.includes(difficulty as SudokuDifficulty)) {
+    return difficulty as SudokuDifficulty;
+  }
+
+  return "medium";
+}
+
+function emptyLeaderboardViewModel(
+  dateKey: string,
+  city: string,
+  isAuthenticated: boolean,
+): LeaderboardViewModel {
+  return {
+    dateKey,
+    city,
+    hasCompletedToday: false,
+    today: [],
+    global: [],
+    cityEntries: [],
+    isAuthenticated,
+  };
+}
+
+const dailyResultSelect =
+  "id, user_id, challenge_date, brain_sharpness, accuracy, solve_time_seconds, mistakes, hints_used, difficulty, streak, city, created_at";
