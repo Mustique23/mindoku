@@ -31,6 +31,7 @@ type GameState = {
   elapsedSeconds: number;
   isComplete: boolean;
   initializeGeneratedPuzzle: () => void;
+  loadPuzzle: (puzzle: SudokuPuzzle) => void;
   setDifficulty: (difficulty: SudokuDifficulty) => void;
   startNewPuzzle: () => void;
   selectCell: (index: number) => void;
@@ -102,6 +103,15 @@ export const useGameStore = create<GameState>((set) => ({
       }
 
       return createGameState(generateSudokuPuzzle(state.selectedDifficulty), state.selectedDifficulty, true);
+    }),
+
+  loadPuzzle: (puzzle) =>
+    set((state) => {
+      if (state.currentPuzzle.id === puzzle.id) {
+        return state;
+      }
+
+      return createGameState(puzzle, puzzle.difficulty, true);
     }),
 
   setDifficulty: (difficulty) => set({ selectedDifficulty: difficulty }),

@@ -5,6 +5,7 @@ import { motion } from "framer-motion";
 import { Gauge, Lightbulb, Medal, Timer, TriangleAlert } from "lucide-react";
 
 import { GameControls } from "@/components/game/GameControls";
+import { GameResultModal } from "@/components/game/GameResultModal";
 import { GameTimer, formatTime } from "@/components/game/GameTimer";
 import { NumberPad } from "@/components/game/NumberPad";
 import { SudokuBoard } from "@/components/game/SudokuBoard";
@@ -18,20 +19,17 @@ import {
   getDifficultyLabel,
   type SudokuDifficulty,
 } from "@/lib/sudoku/puzzles";
+import { getDailyStreak } from "@/lib/daily/progress";
+import { calculateBrainScore } from "@/lib/scoring/brainScore";
 import { cn } from "@/lib/utils";
 import { useGameStore } from "@/store/gameStore";
-
-function getBrainScorePreview(mistakes: number, hintsUsed: number, elapsedSeconds: number) {
-  const score = 100 - mistakes * 8 - hintsUsed * 6 - Math.floor(elapsedSeconds / 90);
-
-  return Math.max(35, Math.min(100, score));
-}
 
 export function PlayGame() {
   const {
     currentPuzzle,
     selectedDifficulty,
     board,
+    givenCells,
     selectedIndex,
     mistakes,
     hintsUsed,
@@ -39,11 +37,18 @@ export function PlayGame() {
     isComplete,
     initializeGeneratedPuzzle,
     setDifficulty,
+    startNewPuzzle,
   } = useGameStore();
 
   useEffect(() => {
     initializeGeneratedPuzzle();
   }, [initializeGeneratedPuzzle]);
+
+  useEffect(() => {
+    if (currentPuzzle.id.startsWith("mindoku-daily-")) {
+      startNewPuzzle();
+    }
+  }, [currentPuzzle.id, startNewPuzzle]);
 
   const selectedCellValue = selectedIndex === null ? null : board[selectedIndex];
   const selectedCandidates = useMemo(() => {
@@ -54,7 +59,15 @@ export function PlayGame() {
     return getCandidates(board, selectedIndex);
   }, [board, selectedIndex]);
   const filledCells = board.filter(Boolean).length;
-  const brainScore = getBrainScorePreview(mistakes, hintsUsed, elapsedSeconds);
+  const correctPlacements = Math.max(1, filledCells - givenCells.filter(Boolean).length);
+  const result = calculateBrainScore({
+    difficulty: currentPuzzle.difficulty,
+    elapsedSeconds,
+    mistakes,
+    hintsUsed,
+    correctPlacements,
+  });
+  const streak = isComplete && typeof window !== "undefined" ? getDailyStreak().currentStreak : 0;
 
   return (
     <PageShell className="max-w-7xl pt-6">
@@ -75,7 +88,7 @@ export function PlayGame() {
             <div className="grid grid-cols-3 gap-2 sm:min-w-80">
               <MiniStat icon={Timer} label="Time" value={<GameTimer />} />
               <MiniStat icon={TriangleAlert} label="Mistakes" value={mistakes.toString()} />
-              <MiniStat icon={Gauge} label="Brain" value={brainScore.toString()} />
+              <MiniStat icon={Gauge} label="Brain" value={result.brainScore.toString()} />
             </div>
           </div>
 
@@ -171,7 +184,7 @@ export function PlayGame() {
                 <div>
                   <div className="font-display text-lg font-semibold">Workout complete</div>
                   <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                    Brain Sharpness preview: {brainScore}. The full result screen comes next.
+                    Brain Sharpness: {result.brainScore}. Your session is ready for review.
                   </p>
                 </div>
               </div>
@@ -179,6 +192,17 @@ export function PlayGame() {
           )}
         </aside>
       </section>
+      <GameResultModal
+        difficulty={currentPuzzle.difficulty}
+        elapsedSeconds={elapsedSeconds}
+        hintsUsed={hintsUsed}
+        isOpen={isComplete}
+        mistakes={mistakes}
+        onTryAnother={startNewPuzzle}
+        result={result}
+        streak={streak}
+        subtitle="A clean Focus Mode session logged for speed, precision, and reasoning discipline."
+      />
     </PageShell>
   );
 }
