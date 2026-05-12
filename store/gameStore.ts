@@ -2,12 +2,21 @@
 
 import { create } from "zustand";
 
-import { parseGrid, starterPuzzle, type SudokuGrid, type SudokuValue } from "@/lib/sudoku/puzzles";
+import {
+  generateSudokuPuzzle,
+  parseGrid,
+  type SudokuDifficulty,
+  type SudokuGrid,
+  type SudokuPuzzle,
+  type SudokuValue,
+} from "@/lib/sudoku/puzzles";
 import { isSolved } from "@/lib/sudoku/validator";
 
 type NotesGrid = SudokuValue[][];
 
 type GameState = {
+  currentPuzzle: SudokuPuzzle;
+  selectedDifficulty: SudokuDifficulty;
   board: SudokuGrid;
   solution: SudokuGrid;
   givenCells: boolean[];
@@ -18,6 +27,8 @@ type GameState = {
   hintsUsed: number;
   elapsedSeconds: number;
   isComplete: boolean;
+  setDifficulty: (difficulty: SudokuDifficulty) => void;
+  startNewPuzzle: () => void;
   selectCell: (index: number) => void;
   placeNumber: (value: SudokuValue) => void;
   clearCell: () => void;
@@ -29,11 +40,13 @@ type GameState = {
 
 const emptyNotes = (): NotesGrid => Array.from({ length: 81 }, () => []);
 
-function createInitialState() {
-  const board = parseGrid(starterPuzzle.puzzle);
-  const solution = parseGrid(starterPuzzle.solution);
+function createGameState(puzzle: SudokuPuzzle, selectedDifficulty = puzzle.difficulty) {
+  const board = parseGrid(puzzle.puzzle);
+  const solution = parseGrid(puzzle.solution);
 
   return {
+    currentPuzzle: puzzle,
+    selectedDifficulty,
     board,
     solution,
     givenCells: board.map((value) => value !== null),
@@ -45,6 +58,10 @@ function createInitialState() {
     elapsedSeconds: 0,
     isComplete: false,
   };
+}
+
+function createInitialState() {
+  return createGameState(generateSudokuPuzzle("medium"), "medium");
 }
 
 function withoutNote(notes: NotesGrid, index: number) {
@@ -67,6 +84,11 @@ function toggleNote(notes: NotesGrid, index: number, value: SudokuValue) {
 
 export const useGameStore = create<GameState>((set) => ({
   ...createInitialState(),
+
+  setDifficulty: (difficulty) => set({ selectedDifficulty: difficulty }),
+
+  startNewPuzzle: () =>
+    set((state) => createGameState(generateSudokuPuzzle(state.selectedDifficulty), state.selectedDifficulty)),
 
   selectCell: (index) => {
     if (index < 0 || index > 80) {
@@ -146,7 +168,7 @@ export const useGameStore = create<GameState>((set) => ({
       };
     }),
 
-  resetGame: () => set(createInitialState()),
+  resetGame: () => set((state) => createGameState(state.currentPuzzle, state.selectedDifficulty)),
 
   tick: () =>
     set((state) => ({

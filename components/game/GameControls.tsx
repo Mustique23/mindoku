@@ -1,16 +1,21 @@
 "use client";
 
-import { Lightbulb, Pencil, RotateCcw } from "lucide-react";
+import { Lightbulb, Pencil, RefreshCw, RotateCcw } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useGameStore } from "@/store/gameStore";
 
 export function GameControls() {
-  const { notesMode, isComplete, toggleNotesMode, useHint, resetGame } = useGameStore();
+  const { notesMode, isComplete, toggleNotesMode, useHint, resetGame, startNewPuzzle } =
+    useGameStore();
 
   return (
-    <div className="grid grid-cols-3 gap-2">
+    <div className="grid grid-cols-2 gap-2">
+      <Button className="col-span-2" onClick={startNewPuzzle} type="button">
+        <RefreshCw className="h-4 w-4" />
+        New Puzzle
+      </Button>
       <Button
         className={cn(notesMode && "border-primary/60 bg-primary/15 text-primary hover:bg-primary/20")}
         disabled={isComplete}
@@ -25,7 +30,7 @@ export function GameControls() {
         <Lightbulb className="h-4 w-4" />
         Hint
       </Button>
-      <Button onClick={resetGame} type="button" variant="secondary">
+      <Button className="col-span-2" onClick={resetGame} type="button" variant="secondary">
         <RotateCcw className="h-4 w-4" />
         Reset
       </Button>

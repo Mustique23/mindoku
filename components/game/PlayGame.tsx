@@ -13,7 +13,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Separator } from "@/components/ui/separator";
 import { PageShell } from "@/components/ui/shell";
 import { getCandidates } from "@/lib/sudoku/candidates";
-import { starterPuzzle } from "@/lib/sudoku/puzzles";
+import {
+  difficultyOptions,
+  getDifficultyLabel,
+  type SudokuDifficulty,
+} from "@/lib/sudoku/puzzles";
+import { cn } from "@/lib/utils";
 import { useGameStore } from "@/store/gameStore";
 
 function getBrainScorePreview(mistakes: number, hintsUsed: number, elapsedSeconds: number) {
@@ -23,7 +28,17 @@ function getBrainScorePreview(mistakes: number, hintsUsed: number, elapsedSecond
 }
 
 export function PlayGame() {
-  const { board, selectedIndex, mistakes, hintsUsed, elapsedSeconds, isComplete } = useGameStore();
+  const {
+    currentPuzzle,
+    selectedDifficulty,
+    board,
+    selectedIndex,
+    mistakes,
+    hintsUsed,
+    elapsedSeconds,
+    isComplete,
+    setDifficulty,
+  } = useGameStore();
   const selectedCandidates = useMemo(() => {
     if (selectedIndex === null) {
       return [];
@@ -40,7 +55,9 @@ export function PlayGame() {
         <div className="min-w-0">
           <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <Badge variant={isComplete ? "success" : "default"}>{starterPuzzle.difficulty} training</Badge>
+              <Badge variant={isComplete ? "success" : "default"}>
+                {getDifficultyLabel(currentPuzzle.difficulty)} training
+              </Badge>
               <h1 className="mt-4 font-display text-3xl font-semibold tracking-normal sm:text-5xl">
                 Focus Mode
               </h1>
@@ -69,13 +86,21 @@ export function PlayGame() {
             <CardHeader>
               <div className="flex items-center justify-between gap-3">
                 <div>
-                  <CardTitle>{starterPuzzle.title}</CardTitle>
-                  <CardDescription>Train your brain daily through focused placement.</CardDescription>
+                  <CardTitle>{currentPuzzle.title}</CardTitle>
+                  <CardDescription>
+                    {currentPuzzle.source === "generated" ? "Generated" : "Fallback"} puzzle with a
+                    known solution.
+                  </CardDescription>
                 </div>
                 <Badge variant={isComplete ? "success" : "secondary"}>{isComplete ? "Complete" : "Active"}</Badge>
               </div>
             </CardHeader>
             <CardContent className="space-y-4">
+              <DifficultySelector
+                selectedDifficulty={selectedDifficulty}
+                setDifficulty={setDifficulty}
+              />
+              <Separator />
               <div className="grid grid-cols-2 gap-3">
                 <PanelMetric label="Progress" value={`${filledCells}/81`} />
                 <PanelMetric label="Hints used" value={hintsUsed.toString()} />
@@ -146,6 +171,39 @@ export function PlayGame() {
         </aside>
       </section>
     </PageShell>
+  );
+}
+
+function DifficultySelector({
+  selectedDifficulty,
+  setDifficulty,
+}: {
+  selectedDifficulty: SudokuDifficulty;
+  setDifficulty: (difficulty: SudokuDifficulty) => void;
+}) {
+  return (
+    <div>
+      <div className="mb-2 text-xs font-medium text-muted-foreground">Difficulty</div>
+      <div className="grid grid-cols-4 gap-1 rounded-lg border border-border/70 bg-background/45 p-1">
+        {difficultyOptions.map((difficulty) => {
+          const isSelected = selectedDifficulty === difficulty;
+
+          return (
+            <button
+              className={cn(
+                "h-9 rounded-md text-xs font-medium text-muted-foreground transition hover:bg-secondary hover:text-foreground",
+                isSelected && "bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground",
+              )}
+              key={difficulty}
+              onClick={() => setDifficulty(difficulty)}
+              type="button"
+            >
+              {getDifficultyLabel(difficulty)}
+            </button>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 
