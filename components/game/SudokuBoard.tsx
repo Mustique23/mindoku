@@ -16,6 +16,7 @@ export function SudokuBoard() {
     selectedIndex,
     errorFeedback,
     isComplete,
+    completedUnitPulse,
     selectCell,
     placeNumber,
     clearCell,
@@ -59,7 +60,14 @@ export function SudokuBoard() {
       {board.map((value, index) => {
         const row = getRow(index);
         const column = getColumn(index);
+        const box = Math.floor(row / 3) * 3 + Math.floor(column / 3);
         const isSelected = selectedIndex === index;
+        const isCompletionPulse = Boolean(
+          completedUnitPulse &&
+            (completedUnitPulse.rows.includes(row) ||
+              completedUnitPulse.columns.includes(column) ||
+              completedUnitPulse.boxes.includes(box)),
+        );
         const isPeer =
           selectedIndex !== null &&
           (row === selectedRow ||
@@ -75,12 +83,14 @@ export function SudokuBoard() {
             index={index}
             errorFeedbackToken={errorFeedback?.index === index ? errorFeedback.token : 0}
             isComplete={isComplete}
+            isCompletionPulse={isCompletionPulse}
             isConflict={conflicts.has(index)}
             isGiven={givenCells[index]}
             isPeer={isPeer && !isSelected}
             isSameNumber={isSameNumber && !isSelected}
             isSelected={isSelected}
             key={index}
+            completionPulseToken={completedUnitPulse?.token ?? 0}
             notes={notes[index]}
             onSelect={selectCell}
             value={value}

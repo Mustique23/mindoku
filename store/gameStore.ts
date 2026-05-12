@@ -14,6 +14,18 @@ import {
 import { isSolved } from "@/lib/sudoku/validator";
 
 type NotesGrid = SudokuValue[][];
+export type CompletedUnits = {
+  rows: boolean[];
+  columns: boolean[];
+  boxes: boolean[];
+};
+
+export type CompletedUnitPulse = {
+  rows: number[];
+  columns: number[];
+  boxes: number[];
+  token: number;
+} | null;
 
 type GameState = {
   currentPuzzle: SudokuPuzzle;
@@ -30,6 +42,8 @@ type GameState = {
   hintsUsed: number;
   elapsedSeconds: number;
   isComplete: boolean;
+  completedUnits: CompletedUnits;
+  completedUnitPulse: CompletedUnitPulse;
   initializeGeneratedPuzzle: () => void;
   loadPuzzle: (puzzle: SudokuPuzzle) => void;
   setDifficulty: (difficulty: SudokuDifficulty) => void;
@@ -44,6 +58,11 @@ type GameState = {
 };
 
 const emptyNotes = (): NotesGrid => Array.from({ length: 81 }, () => []);
+const emptyCompletedUnits = (): CompletedUnits => ({
+  rows: Array.from({ length: 9 }, () => false),
+  columns: Array.from({ length: 9 }, () => false),
+  boxes: Array.from({ length: 9 }, () => false),
+});
 
 function createGameState(
   puzzle: SudokuPuzzle,
@@ -52,6 +71,7 @@ function createGameState(
 ) {
   const board = parseGrid(puzzle.puzzle);
   const solution = parseGrid(puzzle.solution);
+  const completedUnits = getCompletedUnits(board, solution);
 
   return {
     currentPuzzle: puzzle,
@@ -68,6 +88,8 @@ function createGameState(
     hintsUsed: 0,
     elapsedSeconds: 0,
     isComplete: false,
+    completedUnits,
+    completedUnitPulse: null,
   };
 }
 
@@ -91,6 +113,78 @@ function toggleNote(notes: NotesGrid, index: number, value: SudokuValue) {
 
     return [...cellNotes, value].sort();
   });
+}
+
+function getCompletedUnits(board: SudokuGrid, solution: SudokuGrid): CompletedUnits {
+  const completedUnits = emptyCompletedUnits();
+
+  for (let unit = 0; unit < 9; unit += 1) {
+    completedUnits.rows[unit] = isUnitComplete(
+      Array.from({ length: 9 }, (_, offset) => unit * 9 + offset),
+      board,
+      solution,
+    );
+    completedUnits.columns[unit] = isUnitComplete(
+      Array.from({ length: 9 }, (_, offset) => offset * 9 + unit),
+      board,
+      solution,
+    );
+    const boxRow = Math.floor(unit / 3) * 3;
+    const boxColumn = (unit % 3) * 3;
+    completedUnits.boxes[unit] = isUnitComplete(
+      Array.from({ length: 9 }, (_, offset) => {
+        const rowOffset = Math.floor(offset / 3);
+        const columnOffset = offset % 3;
+
+        return (boxRow + rowOffset) * 9 + boxColumn + columnOffset;
+      }),
+      board,
+      solution,
+    );
+  }
+
+  return completedUnits;
+}
+
+function isUnitComplete(indexes: number[], board: SudokuGrid, solution: SudokuGrid) {
+  return indexes.every((index) => board[index] !== null && board[index] === solution[index]);
+}
+
+function getNewlyCompletedUnitPulse(
+  previousCompletedUnits: CompletedUnits,
+  nextCompletedUnits: CompletedUnits,
+  previousPulseToken: number,
+): { completedUnits: CompletedUnits; completedUnitPulse: CompletedUnitPulse } {
+  const rows = getNewUnitIndexes(previousCompletedUnits.rows, nextCompletedUnits.rows);
+  const columns = getNewUnitIndexes(previousCompletedUnits.columns, nextCompletedUnits.columns);
+  const boxes = getNewUnitIndexes(previousCompletedUnits.boxes, nextCompletedUnits.boxes);
+  const hasPulse = rows.length > 0 || columns.length > 0 || boxes.length > 0;
+
+  return {
+    completedUnits: {
+      rows: mergeCompletedUnits(previousCompletedUnits.rows, nextCompletedUnits.rows),
+      columns: mergeCompletedUnits(previousCompletedUnits.columns, nextCompletedUnits.columns),
+      boxes: mergeCompletedUnits(previousCompletedUnits.boxes, nextCompletedUnits.boxes),
+    },
+    completedUnitPulse: hasPulse
+      ? {
+          rows,
+          columns,
+          boxes,
+          token: previousPulseToken + 1,
+        }
+      : null,
+  };
+}
+
+function getNewUnitIndexes(previousUnits: boolean[], nextUnits: boolean[]) {
+  return nextUnits.flatMap((isComplete, index) =>
+    isComplete && !previousUnits[index] ? [index] : [],
+  );
+}
+
+function mergeCompletedUnits(previousUnits: boolean[], nextUnits: boolean[]) {
+  return previousUnits.map((wasComplete, index) => wasComplete || nextUnits[index]);
 }
 
 export const useGameStore = create<GameState>((set) => ({
@@ -160,12 +254,18 @@ export const useGameStore = create<GameState>((set) => ({
       );
       const nextNotes = withoutNote(state.notes, index);
       const isComplete = isSolved(nextBoard, state.solution);
+      const unitPulseState = getNewlyCompletedUnitPulse(
+        state.completedUnits,
+        getCompletedUnits(nextBoard, state.solution),
+        state.completedUnitPulse?.token ?? 0,
+      );
 
       return {
         board: nextBoard,
         notes: nextNotes,
         errorFeedback: null,
         isComplete,
+        ...unitPulseState,
       };
     }),
 
@@ -201,6 +301,11 @@ export const useGameStore = create<GameState>((set) => ({
       const nextBoard = state.board.map((value, index) =>
         index === hintIndex ? state.solution[hintIndex] : value,
       );
+      const unitPulseState = getNewlyCompletedUnitPulse(
+        state.completedUnits,
+        getCompletedUnits(nextBoard, state.solution),
+        state.completedUnitPulse?.token ?? 0,
+      );
 
       return {
         board: nextBoard,
@@ -209,6 +314,7 @@ export const useGameStore = create<GameState>((set) => ({
         errorFeedback: null,
         hintsUsed: state.hintsUsed + 1,
         isComplete: isSolved(nextBoard, state.solution),
+        ...unitPulseState,
       };
     }),
 

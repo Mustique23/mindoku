@@ -15,7 +15,9 @@ type SudokuCellProps = {
   isPeer: boolean;
   isSameNumber: boolean;
   isConflict: boolean;
+  isCompletionPulse: boolean;
   errorFeedbackToken: number;
+  completionPulseToken: number;
   isComplete: boolean;
   onSelect: (index: number) => void;
 };
@@ -29,22 +31,29 @@ export function SudokuCell({
   isPeer,
   isSameNumber,
   isConflict,
+  isCompletionPulse,
   errorFeedbackToken,
+  completionPulseToken,
   isComplete,
   onSelect,
 }: SudokuCellProps) {
   const row = Math.floor(index / 9);
   const column = index % 9;
+  const restingScale = isSelected ? 1.035 : 1;
+  const pulseScale = isSelected ? 1.048 : 1.022;
 
   return (
     <motion.button
       animate={{
-        scale: isSelected ? 1.035 : 1,
+        scale:
+          isCompletionPulse && completionPulseToken > 0
+            ? [restingScale, pulseScale, restingScale]
+            : restingScale,
         x: errorFeedbackToken || isConflict ? [0, -2, 2, -1, 0] : 0,
       }}
       aria-label={`Sudoku cell row ${row + 1} column ${column + 1}`}
       className={cn(
-        "relative grid aspect-square min-h-0 place-items-center border-border/70 bg-background/55 text-center transition-colors focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        "relative grid aspect-square min-h-0 overflow-hidden place-items-center border-border/70 bg-background/55 text-center transition-colors focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         column !== 8 && "border-r",
         row !== 8 && "border-b",
         column === 2 || column === 5 ? "border-r-primary/45" : "",
@@ -60,6 +69,47 @@ export function SudokuCell({
       type="button"
       whileTap={{ scale: 0.97 }}
     >
+      {isCompletionPulse && completionPulseToken > 0 && (
+        <motion.span
+          animate={{
+            opacity: [0, 0.88, 0],
+            x: ["-115%", "145%"],
+          }}
+          className="pointer-events-none absolute inset-y-0 left-0 z-10 w-3/4 bg-gradient-to-r from-transparent via-primary/50 to-transparent"
+          initial={{ opacity: 0, x: "-115%" }}
+          key={`unit-${completionPulseToken}`}
+          transition={{ duration: 0.78, ease: [0.16, 1, 0.3, 1] }}
+        />
+      )}
+      {isCompletionPulse && completionPulseToken > 0 && (
+        <motion.span
+          animate={{ opacity: [0, 0.72, 0] }}
+          className="pointer-events-none absolute inset-0 z-[9] bg-success/20"
+          initial={{ opacity: 0 }}
+          key={`glow-${completionPulseToken}`}
+          transition={{ duration: 0.86, ease: "easeOut" }}
+        />
+      )}
+      {isCompletionPulse && completionPulseToken > 0 && (
+        <motion.span
+          animate={{
+            borderColor: [
+              "rgb(129 140 248 / 0)",
+              "rgb(129 140 248 / 0.72)",
+              "rgb(34 197 94 / 0)",
+            ],
+            boxShadow: [
+              "inset 0 0 0 0 rgb(129 140 248 / 0), 0 0 0 rgb(34 197 94 / 0)",
+              "inset 0 0 0 1px rgb(129 140 248 / 0.55), 0 0 16px rgb(34 197 94 / 0.22)",
+              "inset 0 0 0 0 rgb(34 197 94 / 0), 0 0 0 rgb(34 197 94 / 0)",
+            ],
+          }}
+          className="pointer-events-none absolute inset-0 z-[11] border border-transparent"
+          initial={{ borderColor: "rgb(129 140 248 / 0)" }}
+          key={`ring-${completionPulseToken}`}
+          transition={{ duration: 0.84, ease: [0.16, 1, 0.3, 1] }}
+        />
+      )}
       {errorFeedbackToken > 0 && (
         <motion.span
           animate={{ opacity: 0 }}
@@ -73,7 +123,7 @@ export function SudokuCell({
         <motion.span
           animate={{ opacity: 1, y: 0 }}
           className={cn(
-            "font-display text-xl font-semibold tracking-normal sm:text-2xl lg:text-3xl",
+            "relative z-20 font-display text-xl font-semibold tracking-normal sm:text-2xl lg:text-3xl",
             isGiven ? "text-foreground" : "text-primary",
             isConflict && "text-destructive",
           )}
@@ -84,7 +134,7 @@ export function SudokuCell({
           {value}
         </motion.span>
       ) : (
-        <span className="grid h-full w-full grid-cols-3 grid-rows-3 p-1 text-[9px] font-medium leading-none text-muted-foreground sm:text-[10px]">
+        <span className="relative z-20 grid h-full w-full grid-cols-3 grid-rows-3 p-1 text-[9px] font-medium leading-none text-muted-foreground sm:text-[10px]">
           {sudokuValues.map((note) => (
             <span className="grid place-items-center" key={note}>
               {notes.includes(note) ? note : ""}
