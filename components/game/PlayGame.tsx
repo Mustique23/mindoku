@@ -2,17 +2,16 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
-import { Gauge, Lightbulb, Medal, Timer, TriangleAlert } from "lucide-react";
+import { Gauge, Medal, Timer, TriangleAlert } from "lucide-react";
 
-import { AiCoachPanel } from "@/components/ai/AiCoachPanel";
 import { GameControls } from "@/components/game/GameControls";
+import { GameAssistantPanel } from "@/components/game/GameAssistantPanel";
 import { GameResultModal } from "@/components/game/GameResultModal";
-import { GameTimer, formatTime } from "@/components/game/GameTimer";
+import { GameTimer } from "@/components/game/GameTimer";
+import { GameStatusBar } from "@/components/game/GameStatusBar";
 import { NumberPad } from "@/components/game/NumberPad";
 import { SudokuBoard } from "@/components/game/SudokuBoard";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
 import { PageShell } from "@/components/ui/shell";
 import { getCandidates } from "@/lib/sudoku/candidates";
 import {
@@ -86,72 +85,61 @@ export function PlayGame() {
   const streak = isComplete && typeof window !== "undefined" ? getDailyStreak().currentStreak : 0;
 
   return (
-    <PageShell className="max-w-7xl pt-6">
-      <section className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
-        <div className="min-w-0">
-          <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-            <div>
+    <PageShell className="max-w-7xl pb-24 pt-3 lg:pb-4 lg:pt-4">
+      <section className="grid gap-4 lg:grid-cols-[minmax(0,560px)_minmax(360px,420px)] lg:items-start lg:justify-center xl:grid-cols-[minmax(0,580px)_minmax(390px,440px)]">
+        <div className="min-w-0 lg:col-start-1">
+          <div className="mx-auto w-full max-w-[600px] lg:mx-0">
+            <div className="mb-3">
               <Badge variant={isComplete ? "success" : "default"}>
                 {getDifficultyLabel(currentPuzzle.difficulty)} training
               </Badge>
-              <h1 className="mt-4 font-display text-3xl font-semibold tracking-normal sm:text-5xl">
+              <h1 className="mt-2 font-display text-2xl font-semibold tracking-normal sm:text-3xl">
                 Focus Mode
               </h1>
-              <p className="mt-3 max-w-2xl text-sm leading-6 text-muted-foreground sm:text-base">
+              <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">
                 A calm Sudoku workout for concentration, pattern recognition, and sharper decisions.
               </p>
             </div>
-            <div className="grid grid-cols-3 gap-2 sm:min-w-80">
-              <MiniStat icon={Timer} label="Time" value={<GameTimer />} />
-              <MiniStat icon={TriangleAlert} label="Mistakes" value={mistakes.toString()} />
-              <MiniStat icon={Gauge} label="Brain" value={result.brainScore.toString()} />
+
+            <div className="mb-2">
+              <GameStatusBar
+                items={[
+                  { icon: Timer, label: "Timer", value: <GameTimer /> },
+                  { icon: TriangleAlert, label: "Mistakes", value: mistakes.toString() },
+                  { icon: Gauge, label: "Brain", value: result.brainScore.toString() },
+                  { icon: Medal, label: "Progress", value: `${filledCells}/81` },
+                ]}
+              />
             </div>
-          </div>
 
-          <div className="flex justify-center lg:justify-start">
-            <SudokuBoard coachExplanation={coachExplanation} />
-          </div>
+            <SudokuBoard
+              className="lg:max-w-[min(560px,calc(100vh-12.5rem))] xl:max-w-[min(580px,calc(100vh-12.5rem))]"
+              coachExplanation={coachExplanation}
+            />
 
-          <div className="mt-4 lg:hidden">
-            <NumberPad />
+            <div className="mt-3 lg:hidden">
+              <NumberPad />
+            </div>
           </div>
         </div>
 
-        <aside className="grid gap-4">
-          <Card>
-            <CardHeader>
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <CardTitle>{currentPuzzle.title}</CardTitle>
-                  <CardDescription>
-                    {currentPuzzle.source === "generated" ? "Generated" : "Fallback"} puzzle with a
-                    known solution.
-                  </CardDescription>
-                </div>
-                <Badge variant={isComplete ? "success" : "secondary"}>{isComplete ? "Complete" : "Active"}</Badge>
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-4">
+        <aside className="space-y-3 lg:sticky lg:top-16">
+          <GameAssistantPanel
+            coachExplanation={coachExplanation}
+            difficultyControl={
               <DifficultySelector
                 selectedDifficulty={selectedDifficulty}
                 setDifficulty={setDifficulty}
               />
-              <Separator />
-              <div className="grid grid-cols-2 gap-3">
-                <PanelMetric label="Progress" value={`${filledCells}/81`} />
-                <PanelMetric label="Hints used" value={hintsUsed.toString()} />
-                <PanelMetric label="Elapsed" value={formatTime(elapsedSeconds)} />
-                <PanelMetric label="Mistakes" value={mistakes.toString()} />
-              </div>
-              <Separator />
-              <GameControls />
-            </CardContent>
-          </Card>
-
-          <AiCoachPanel
-            explanation={coachExplanation}
+            }
             hasSelectedCell={selectedIndex !== null}
             isComplete={isComplete}
+            lensCandidates={selectedCandidates}
+            lensMessage={
+              selectedCellValue
+                ? `This cell is already filled with ${selectedCellValue}. Clear it to review candidates.`
+                : "Select an empty cell to inspect possible candidates."
+            }
             onExplain={() =>
               setCoachState({
                 boardKey,
@@ -160,50 +148,19 @@ export function PlayGame() {
               })
             }
             onUseHint={useHint}
+            sessionControls={<GameControls />}
+            statusLabel={isComplete ? "Complete" : "Active"}
+            title={currentPuzzle.title}
           />
 
-          <Card>
-            <CardHeader>
-              <div className="flex items-center gap-3">
-                <div className="grid h-10 w-10 place-items-center rounded-md bg-primary/10 text-primary">
-                  <Lightbulb className="h-5 w-5" />
-                </div>
-                <div>
-                  <CardTitle>Candidate Lens</CardTitle>
-                  <CardDescription>Selected-cell possibilities from current constraints.</CardDescription>
-                </div>
-              </div>
-            </CardHeader>
-            <CardContent>
-              {selectedCandidates.length > 0 ? (
-                <div className="flex flex-wrap gap-2">
-                  {selectedCandidates.map((candidate) => (
-                    <span
-                      className="grid h-9 w-9 place-items-center rounded-md border border-primary/30 bg-primary/10 text-sm font-semibold text-primary"
-                      key={candidate}
-                    >
-                      {candidate}
-                    </span>
-                  ))}
-                </div>
-              ) : (
-                <p className="text-sm leading-6 text-muted-foreground">
-                  {selectedCellValue
-                    ? `This cell is already filled with ${selectedCellValue}. Clear it to review candidates.`
-                    : "Select an empty cell to inspect possible candidates."}
-                </p>
-              )}
-            </CardContent>
-          </Card>
-
-          <div className="hidden lg:block">
-            <NumberPad />
+          <div className="hidden rounded-lg border border-border/70 bg-card/80 p-3 shadow-sm backdrop-blur lg:block">
+            <NumberPad orientation="keypad" />
           </div>
 
           {isComplete && (
             <motion.div
               animate={{ opacity: 1, y: 0 }}
-              className="rounded-lg border border-success/35 bg-success/10 p-5"
+              className="mt-4 rounded-lg border border-success/35 bg-success/10 p-5"
               initial={{ opacity: 0, y: 12 }}
               transition={{ duration: 0.25, ease: "easeOut" }}
             >
@@ -266,33 +223,6 @@ function DifficultySelector({
           );
         })}
       </div>
-    </div>
-  );
-}
-
-function MiniStat({
-  icon: Icon,
-  label,
-  value,
-}: {
-  icon: typeof Timer;
-  label: string;
-  value: React.ReactNode;
-}) {
-  return (
-    <div className="rounded-lg border border-border/70 bg-card/80 p-3">
-      <Icon className="mb-2 h-4 w-4 text-primary" />
-      <div className="font-display text-lg font-semibold leading-none">{value}</div>
-      <div className="mt-1 text-[11px] font-medium text-muted-foreground">{label}</div>
-    </div>
-  );
-}
-
-function PanelMetric({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-md bg-secondary/70 p-3">
-      <div className="text-xs text-muted-foreground">{label}</div>
-      <div className="mt-1 font-display text-xl font-semibold">{value}</div>
     </div>
   );
 }

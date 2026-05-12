@@ -9,7 +9,13 @@ import { getBoxStart, getColumn, getConflictingIndexes, getRow } from "@/lib/sud
 import { cn } from "@/lib/utils";
 import { useGameStore } from "@/store/gameStore";
 
-export function SudokuBoard({ coachExplanation }: { coachExplanation?: CoachExplanation | null }) {
+export function SudokuBoard({
+  className,
+  coachExplanation,
+}: {
+  className?: string;
+  coachExplanation?: CoachExplanation | null;
+}) {
   const {
     board,
     notes,
@@ -64,6 +70,7 @@ export function SudokuBoard({ coachExplanation }: { coachExplanation?: CoachExpl
       className={cn(
         "grid aspect-square w-full max-w-[min(92vw,620px)] grid-cols-9 overflow-hidden rounded-lg border border-primary/35 bg-card shadow-glow",
         isComplete && "border-success/50",
+        className,
       )}
     >
       {board.map((value, index) => {

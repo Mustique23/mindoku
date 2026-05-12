@@ -42,51 +42,70 @@ export function AiCoachPanel({
           </Badge>
         </div>
       </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="rounded-md border border-border/70 bg-background/45 p-4">
-          <div className="flex items-center gap-2 text-sm font-medium">
-            <Sparkles className="h-4 w-4 text-primary" />
-            Good question. Let&apos;s narrow it down logically.
-          </div>
-          <p className="mt-2 text-sm leading-6 text-muted-foreground">
-            Select a cell, then ask for an explanation. I&apos;ll look for singles before suggesting
-            a hint.
-          </p>
-        </div>
-
-        {explanation ? (
-          <CoachExplanationView explanation={explanation} />
-        ) : (
-          <div className="rounded-md border border-dashed border-border/80 bg-secondary/25 p-4 text-sm leading-6 text-muted-foreground">
-            No coaching step yet. Choose a cell and I&apos;ll scan its row, column, and box.
-          </div>
-        )}
-
-        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
-          <Button disabled={!hasSelectedCell || isComplete} onClick={onExplain} type="button">
-            <ScanSearch className="h-4 w-4" />
-            Explain
-          </Button>
-          <Button disabled={isComplete} onClick={onUseHint} type="button" variant="outline">
-            <Lightbulb className="h-4 w-4" />
-            Use hint instead
-          </Button>
-        </div>
-
-        <div className="text-xs leading-5 text-muted-foreground">
-          Free explanation limits and Pro unlimited coaching can plug in here later without changing
-          the reasoning engine.
-        </div>
+      <CardContent>
+        <AiCoachContent
+          explanation={explanation}
+          hasSelectedCell={hasSelectedCell}
+          isComplete={isComplete}
+          onExplain={onExplain}
+          onUseHint={onUseHint}
+        />
       </CardContent>
     </Card>
   );
 }
 
-function CoachExplanationView({ explanation }: { explanation: CoachExplanation }) {
+export function AiCoachContent({
+  explanation,
+  hasSelectedCell,
+  isComplete,
+  onExplain,
+  onUseHint,
+}: AiCoachPanelProps) {
+  return (
+    <div className="space-y-4">
+      <div className="rounded-md border border-border/70 bg-background/45 p-3">
+        <div className="flex items-center gap-2 text-sm font-medium">
+          <Sparkles className="h-4 w-4 shrink-0 text-primary" />
+          Good question. Let&apos;s narrow it down logically.
+        </div>
+        <p className="mt-2 text-sm leading-6 text-muted-foreground">
+          Select a cell, then ask for an explanation. I&apos;ll look for singles before suggesting a
+          hint.
+        </p>
+      </div>
+
+      {explanation ? (
+        <CoachExplanationView explanation={explanation} />
+      ) : (
+        <div className="rounded-md border border-dashed border-border/80 bg-secondary/25 p-3 text-sm leading-6 text-muted-foreground">
+          No coaching step yet. Choose a cell and I&apos;ll scan its row, column, and box.
+        </div>
+      )}
+
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+        <Button disabled={!hasSelectedCell || isComplete} onClick={onExplain} type="button">
+          <ScanSearch className="h-4 w-4" />
+          Explain
+        </Button>
+        <Button disabled={isComplete} onClick={onUseHint} type="button" variant="outline">
+          <Lightbulb className="h-5 w-5" />
+          Use hint instead
+        </Button>
+      </div>
+
+      <div className="text-xs leading-5 text-muted-foreground">
+        Free explanation limits and Pro unlimited coaching can plug in here later.
+      </div>
+    </div>
+  );
+}
+
+export function CoachExplanationView({ explanation }: { explanation: CoachExplanation }) {
   return (
     <div
       className={cn(
-        "rounded-md border p-4",
+        "rounded-md border p-3",
         explanation.tone === "success" && "border-success/35 bg-success/10",
         explanation.tone === "warning" && "border-destructive/35 bg-destructive/10",
         explanation.tone === "neutral" && "border-border/70 bg-secondary/30",

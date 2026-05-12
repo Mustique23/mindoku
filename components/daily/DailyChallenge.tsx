@@ -9,22 +9,20 @@ import {
   CalendarCheck,
   Flame,
   Gauge,
-  Lightbulb,
   Timer,
   Trophy,
   TriangleAlert,
 } from "lucide-react";
 
 import { GameControls } from "@/components/game/GameControls";
+import { GameAssistantPanel } from "@/components/game/GameAssistantPanel";
 import { GameResultModal } from "@/components/game/GameResultModal";
 import { GameTimer, formatTime } from "@/components/game/GameTimer";
-import { AiCoachPanel } from "@/components/ai/AiCoachPanel";
+import { GameStatusBar } from "@/components/game/GameStatusBar";
 import { NumberPad } from "@/components/game/NumberPad";
 import { SudokuBoard } from "@/components/game/SudokuBoard";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
 import { PageShell } from "@/components/ui/shell";
 import { getDisplayDate, getLocalDateKey, getTodayDailyPuzzle } from "@/lib/daily/challenge";
 import {
@@ -42,7 +40,7 @@ import { calculateBrainScore } from "@/lib/scoring/brainScore";
 import { getBrainSharpnessResultCopy } from "@/lib/scoring/resultCopy";
 import { getCandidates } from "@/lib/sudoku/candidates";
 import { explainSelectedCell, type CoachExplanation } from "@/lib/sudoku/coach";
-import { getDifficultyLabel } from "@/lib/sudoku/puzzles";
+import { getDifficultyLabel, type SudokuDifficulty } from "@/lib/sudoku/puzzles";
 import { useGameStore } from "@/store/gameStore";
 
 export function DailyChallenge() {
@@ -189,68 +187,63 @@ export function DailyChallenge() {
   }
 
   return (
-    <PageShell className="max-w-7xl pt-6">
-      <section className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
-        <div className="min-w-0">
-          <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-            <div>
+    <PageShell className="max-w-7xl pb-24 pt-3 lg:pb-4 lg:pt-4">
+      <section className="grid gap-3 lg:grid-cols-[minmax(0,520px)_160px_minmax(300px,330px)] lg:items-start lg:justify-center xl:grid-cols-[minmax(0,560px)_176px_minmax(320px,350px)]">
+        <div className="min-w-0 lg:col-start-1">
+          <div className="mx-auto w-full max-w-[600px] lg:mx-0">
+            <div className="mb-3">
               <div className="flex flex-wrap gap-2">
                 <Badge>Today&apos;s Brain Challenge</Badge>
                 <Badge variant="secondary">{displayDate}</Badge>
               </div>
-              <h1 className="mt-4 font-display text-3xl font-semibold tracking-normal sm:text-5xl">
+              <h1 className="mt-2 font-display text-2xl font-semibold tracking-normal sm:text-3xl">
                 Measure your Brain Sharpness
               </h1>
-              <p className="mt-3 max-w-2xl text-sm leading-6 text-muted-foreground sm:text-base">
-                Your daily mental gym is ready. One shared puzzle, one clear read on your focus,
-                one quiet win for your future self.
+              <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">
+                One shared puzzle, one clear read on your focus, one quiet win for your future self.
               </p>
             </div>
-            <div className="grid grid-cols-3 gap-2 sm:min-w-80">
-              <MiniStat icon={Timer} label="Time" value={<GameTimer />} />
-              <MiniStat icon={TriangleAlert} label="Mistakes" value={mistakes.toString()} />
-              <MiniStat icon={Flame} label="Streak" value={streak.currentStreak.toString()} />
+
+            <div className="mb-2">
+              <GameStatusBar
+                items={[
+                  { icon: Timer, label: "Timer", value: <GameTimer /> },
+                  { icon: TriangleAlert, label: "Mistakes", value: mistakes.toString() },
+                  { icon: Gauge, label: "Brain", value: result.brainScore.toString() },
+                  { icon: Flame, label: "Progress", value: `${filledCells}/81` },
+                ]}
+              />
             </div>
-          </div>
 
-          <div className="flex justify-center lg:justify-start">
-            <SudokuBoard coachExplanation={coachExplanation} />
-          </div>
+            <SudokuBoard
+              className="lg:max-w-[min(560px,calc(100vh-12.5rem))] xl:max-w-[min(580px,calc(100vh-12.5rem))]"
+              coachExplanation={coachExplanation}
+            />
 
-          <div className="mt-4 lg:hidden">
-            <NumberPad />
+            <div className="mt-3 lg:hidden">
+              <NumberPad />
+            </div>
           </div>
         </div>
 
-        <aside className="grid gap-4">
-          <Card>
-            <CardHeader>
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <CardTitle>Daily ritual</CardTitle>
-                  <CardDescription>One shared puzzle today. Measure clarity under calm pressure.</CardDescription>
-                </div>
-                <Badge variant={isComplete ? "success" : "default"}>
-                  {getDifficultyLabel(dailyPuzzle.difficulty)}
-                </Badge>
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="grid grid-cols-2 gap-3">
-                <PanelMetric label="Brain preview" value={result.brainScore.toString()} />
-                <PanelMetric label="Progress" value={`${filledCells}/81`} />
-                <PanelMetric label="Hints used" value={hintsUsed.toString()} />
-                <PanelMetric label="Accuracy" value={`${result.accuracy}%`} />
-              </div>
-              <Separator />
-              <GameControls showNewPuzzle={false} />
-            </CardContent>
-          </Card>
+        <div className="hidden pt-[136px] lg:block">
+          <div className="rounded-lg border border-border/70 bg-card/80 p-2.5 shadow-sm backdrop-blur">
+            <NumberPad orientation="keypad" />
+          </div>
+        </div>
 
-          <AiCoachPanel
-            explanation={coachExplanation}
+        <aside className="lg:sticky lg:top-16">
+          <GameAssistantPanel
+            coachExplanation={coachExplanation}
+            difficultyControl={<DailyDifficultyControl difficulty={dailyPuzzle.difficulty} />}
             hasSelectedCell={selectedIndex !== null}
             isComplete={isComplete}
+            lensCandidates={selectedCandidates}
+            lensMessage={
+              selectedCellValue
+                ? `This cell is already filled with ${selectedCellValue}. Clear it to review candidates.`
+                : "Select an empty cell to inspect possible candidates."
+            }
             onExplain={() =>
               setCoachState({
                 boardKey,
@@ -259,45 +252,10 @@ export function DailyChallenge() {
               })
             }
             onUseHint={useHint}
+            sessionControls={<GameControls showNewPuzzle={false} />}
+            statusLabel={getDifficultyLabel(dailyPuzzle.difficulty)}
+            title="Daily ritual"
           />
-
-          <Card>
-            <CardHeader>
-              <div className="flex items-center gap-3">
-                <div className="grid h-10 w-10 place-items-center rounded-md bg-primary/10 text-primary">
-                  <Lightbulb className="h-5 w-5" />
-                </div>
-                <div>
-                  <CardTitle>Candidate Lens</CardTitle>
-                  <CardDescription>Reason through the selected cell before committing.</CardDescription>
-                </div>
-              </div>
-            </CardHeader>
-            <CardContent>
-              {selectedCandidates.length > 0 ? (
-                <div className="flex flex-wrap gap-2">
-                  {selectedCandidates.map((candidate) => (
-                    <span
-                      className="grid h-9 w-9 place-items-center rounded-md border border-primary/30 bg-primary/10 text-sm font-semibold text-primary"
-                      key={candidate}
-                    >
-                      {candidate}
-                    </span>
-                  ))}
-                </div>
-              ) : (
-                <p className="text-sm leading-6 text-muted-foreground">
-                  {selectedCellValue
-                    ? `This cell is already filled with ${selectedCellValue}. Clear it to review candidates.`
-                    : "Select an empty cell to inspect possible candidates."}
-                </p>
-              )}
-            </CardContent>
-          </Card>
-
-          <div className="hidden lg:block">
-            <NumberPad />
-          </div>
         </aside>
       </section>
 
@@ -407,20 +365,16 @@ function CompletedDailySummary({
   );
 }
 
-function MiniStat({
-  icon: Icon,
-  label,
-  value,
-}: {
-  icon: typeof Timer;
-  label: string;
-  value: React.ReactNode;
-}) {
+function DailyDifficultyControl({ difficulty }: { difficulty: SudokuDifficulty }) {
   return (
-    <div className="rounded-lg border border-border/70 bg-card/80 p-3">
-      <Icon className="mb-2 h-4 w-4 text-primary" />
-      <div className="font-display text-lg font-semibold leading-none">{value}</div>
-      <div className="mt-1 text-[11px] font-medium text-muted-foreground">{label}</div>
+    <div>
+      <div className="mb-2 text-xs font-medium text-muted-foreground">Difficulty</div>
+      <div className="rounded-lg border border-border/70 bg-background/45 p-3">
+        <div className="font-display text-lg font-semibold">{getDifficultyLabel(difficulty)}</div>
+        <p className="mt-1 text-xs leading-5 text-muted-foreground">
+          Daily Challenge uses one shared puzzle for everyone.
+        </p>
+      </div>
     </div>
   );
 }
