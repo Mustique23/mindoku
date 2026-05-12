@@ -5,10 +5,12 @@ import { useEffect, useState, type ComponentType } from "react";
 import { motion, type Variants } from "framer-motion";
 import {
   ArrowRight,
+  Brain,
   CalendarClock,
   Clock3,
   Flame,
   Gauge,
+  ListChecks,
   Medal,
   RotateCw,
   ShieldCheck,
@@ -22,8 +24,10 @@ import { formatTime } from "@/components/game/GameTimer";
 import { Button } from "@/components/ui/button";
 import type { BrainScoreBreakdown } from "@/lib/scoring/brainScore";
 import { getBrainSharpnessResultCopy } from "@/lib/scoring/resultCopy";
+import type { CoachExplanation } from "@/lib/sudoku/coach";
 import { getDifficultyLabel, type SudokuDifficulty } from "@/lib/sudoku/puzzles";
 import { cn } from "@/lib/utils";
+import type { MistakeEvent } from "@/store/gameStore";
 
 type GameResultModalProps = {
   isOpen: boolean;
@@ -35,6 +39,9 @@ type GameResultModalProps = {
   difficulty: SudokuDifficulty;
   streak: number;
   result: BrainScoreBreakdown;
+  mistakeEvents?: MistakeEvent[];
+  sessionSaveMessage?: string | null;
+  onExplainMistake?: (cellIndex: number) => CoachExplanation;
   onTryAnother: () => void;
   onTrainTomorrow?: () => void;
 };
@@ -74,9 +81,18 @@ export function GameResultModal({
   difficulty,
   streak,
   result,
+  mistakeEvents = [],
+  sessionSaveMessage,
+  onExplainMistake,
   onTryAnother,
   onTrainTomorrow,
 }: GameResultModalProps) {
+  const [isReviewingMistakes, setIsReviewingMistakes] = useState(false);
+  const [activeMistakeExplanation, setActiveMistakeExplanation] = useState<{
+    event: MistakeEvent;
+    explanation: CoachExplanation;
+  } | null>(null);
+
   if (!isOpen) {
     return null;
   }
@@ -171,66 +187,268 @@ export function GameResultModal({
           </motion.div>
         </div>
 
-        <motion.div
-          animate="visible"
-          className="grid gap-5 p-5 sm:p-7"
-          initial="hidden"
-          variants={metricContainer}
-        >
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <ResultMetric icon={Clock3} label="Focused time" value={formatTime(elapsedSeconds)} />
-            <ResultMetric icon={Target} label="Accuracy" value={`${result.accuracy}%`} />
-            <ResultMetric icon={ShieldCheck} label="Mistakes" value={mistakes.toString()} />
-            <ResultMetric icon={Sparkles} label="Hints used" value={hintsUsed.toString()} />
-          </div>
-
-          <div className="grid gap-3 sm:grid-cols-3">
-            <HighlightMetric icon={Zap} label="XP gained" tone="primary" value={`+${result.xpGained} XP`} />
-            <HighlightMetric
-              icon={Flame}
-              label="Clarity streak"
-              tone="success"
-              value={`${streak} day${streak === 1 ? "" : "s"}`}
-            />
-            <HighlightMetric
-              icon={CalendarClock}
-              label="Difficulty"
-              tone="secondary"
-              value={getDifficultyLabel(difficulty)}
-            />
-          </div>
-
+        {activeMistakeExplanation ? (
+          <MistakeExplanation
+            event={activeMistakeExplanation.event}
+            explanation={activeMistakeExplanation.explanation}
+            onBack={() => setActiveMistakeExplanation(null)}
+          />
+        ) : isReviewingMistakes ? (
+          <MistakeReview
+            mistakeEvents={mistakeEvents}
+            onBack={() => setIsReviewingMistakes(false)}
+            onExplainMistake={
+              onExplainMistake
+                ? (event) =>
+                    setActiveMistakeExplanation({
+                      event,
+                      explanation: onExplainMistake(event.cellIndex),
+                    })
+                : undefined
+            }
+          />
+        ) : (
           <motion.div
-            className="rounded-lg border border-border/70 bg-background/45 p-4"
-            variants={metricItem}
+            animate="visible"
+            className="grid gap-5 p-5 sm:p-7"
+            initial="hidden"
+            variants={metricContainer}
           >
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <div className="font-display text-lg font-semibold">You trained your focus today.</div>
-                <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                  One focused session beats another scroll.
-                </p>
-              </div>
-              <div className="text-sm font-medium text-primary">Your Brain Sharpness is up.</div>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <ResultMetric icon={Clock3} label="Focused time" value={formatTime(elapsedSeconds)} />
+              <ResultMetric icon={Target} label="Accuracy" value={`${result.accuracy}%`} />
+              <ResultMetric icon={ShieldCheck} label="Mistakes" value={mistakes.toString()} />
+              <ResultMetric icon={Sparkles} label="Hints used" value={hintsUsed.toString()} />
             </div>
-          </motion.div>
 
-          <motion.div className="grid gap-2 sm:grid-cols-3" variants={metricItem}>
-            <Button asChild type="button" variant="outline">
-              <Link href="/leaderboard">
-                <Trophy className="h-4 w-4" />
-                View Rankings
-              </Link>
-            </Button>
-            <Button onClick={onTryAnother} type="button">
-              <RotateCw className="h-4 w-4" />
-              Train Again
-            </Button>
-            <ComeBackTomorrowButton onTrainTomorrow={onTrainTomorrow} />
+            <div className="grid gap-3 sm:grid-cols-3">
+              <HighlightMetric icon={Zap} label="XP gained" tone="primary" value={`+${result.xpGained} XP`} />
+              <HighlightMetric
+                icon={Flame}
+                label="Clarity streak"
+                tone="success"
+                value={`${streak} day${streak === 1 ? "" : "s"}`}
+              />
+              <HighlightMetric
+                icon={CalendarClock}
+                label="Difficulty"
+                tone="secondary"
+                value={getDifficultyLabel(difficulty)}
+              />
+            </div>
+
+            <motion.div
+              className="rounded-lg border border-border/70 bg-background/45 p-4"
+              variants={metricItem}
+            >
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <div className="font-display text-lg font-semibold">You trained your focus today.</div>
+                  <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                    One focused session beats another scroll.
+                  </p>
+                </div>
+                <div className="text-sm font-medium text-primary">Your Brain Sharpness is up.</div>
+              </div>
+            </motion.div>
+
+            {sessionSaveMessage && (
+              <motion.div
+                className="rounded-md border border-border/70 bg-secondary/35 px-4 py-3 text-sm leading-6 text-muted-foreground"
+                variants={metricItem}
+              >
+                {sessionSaveMessage}
+              </motion.div>
+            )}
+
+            <motion.div className="grid gap-2 sm:grid-cols-4" variants={metricItem}>
+              <Button asChild type="button" variant="outline">
+                <Link href="/leaderboard">
+                  <Trophy className="h-4 w-4" />
+                  Rankings
+                </Link>
+              </Button>
+              {mistakes > 0 && (
+                <Button
+                  onClick={() => setIsReviewingMistakes(true)}
+                  type="button"
+                  variant="outline"
+                >
+                  <ListChecks className="h-4 w-4" />
+                  Review Mistakes
+                </Button>
+              )}
+              <Button onClick={onTryAnother} type="button">
+                <RotateCw className="h-4 w-4" />
+                Train Again
+              </Button>
+              <ComeBackTomorrowButton onTrainTomorrow={onTrainTomorrow} />
+            </motion.div>
           </motion.div>
-        </motion.div>
+        )}
       </motion.div>
     </motion.div>
+  );
+}
+
+function MistakeReview({
+  mistakeEvents,
+  onBack,
+  onExplainMistake,
+}: {
+  mistakeEvents: MistakeEvent[];
+  onBack: () => void;
+  onExplainMistake?: (event: MistakeEvent) => void;
+}) {
+  return (
+    <motion.div
+      animate="visible"
+      className="grid gap-4 p-5 sm:p-7"
+      initial="hidden"
+      variants={metricContainer}
+    >
+      <motion.div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between" variants={metricItem}>
+        <div>
+          <div className="inline-flex items-center gap-2 rounded-full border border-primary/25 bg-primary/10 px-3 py-1 text-xs font-medium text-primary">
+            <ListChecks className="h-3.5 w-3.5" />
+            Mistake review
+          </div>
+          <h3 className="mt-3 font-display text-2xl font-semibold tracking-normal">
+            Review your thinking, calmly.
+          </h3>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
+            These moments become part of your training history so your focus pattern gets clearer
+            over time.
+          </p>
+        </div>
+        <Button onClick={onBack} type="button" variant="secondary">
+          Back to result
+        </Button>
+      </motion.div>
+
+      <div className="grid max-h-[46vh] gap-3 overflow-y-auto pr-1">
+        {mistakeEvents.map((event) => (
+          <motion.div
+            className="rounded-lg border border-border/70 bg-background/45 p-4"
+            key={event.id}
+            variants={metricItem}
+          >
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+              <div>
+                <div className="font-display text-lg font-semibold">
+                  Cell R{event.row} C{event.column}
+                </div>
+                <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                  You tried {event.attemptedNumber}; the clarity record for this cell is{" "}
+                  {event.correctNumber}. This value conflicts with the solution for this cell.
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2 text-xs text-muted-foreground">
+                  <span className="rounded-md border border-border/70 bg-secondary/40 px-2 py-1">
+                    Box {event.box}
+                  </span>
+                  <span className="rounded-md border border-border/70 bg-secondary/40 px-2 py-1">
+                    {formatTime(event.elapsedSeconds)}
+                  </span>
+                  <span className="rounded-md border border-border/70 bg-secondary/40 px-2 py-1">
+                    {getDifficultyLabel(event.difficulty)}
+                  </span>
+                </div>
+              </div>
+              {onExplainMistake && (
+                <Button
+                  onClick={() => onExplainMistake(event)}
+                  size="sm"
+                  type="button"
+                  variant="outline"
+                >
+                  <Brain className="h-4 w-4" />
+                  Explain this cell
+                </Button>
+              )}
+            </div>
+          </motion.div>
+        ))}
+        {mistakeEvents.length === 0 && (
+          <motion.div
+            className="rounded-lg border border-border/70 bg-background/45 p-5 text-sm leading-6 text-muted-foreground"
+            variants={metricItem}
+          >
+            Your mistake count was recorded before detailed events were available for this session.
+          </motion.div>
+        )}
+      </div>
+    </motion.div>
+  );
+}
+
+function MistakeExplanation({
+  event,
+  explanation,
+  onBack,
+}: {
+  event: MistakeEvent;
+  explanation: CoachExplanation;
+  onBack: () => void;
+}) {
+  return (
+    <motion.div
+      animate="visible"
+      className="grid gap-4 p-5 sm:p-7"
+      initial="hidden"
+      variants={metricContainer}
+    >
+      <motion.div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between" variants={metricItem}>
+        <div>
+          <div className="inline-flex items-center gap-2 rounded-full border border-primary/25 bg-primary/10 px-3 py-1 text-xs font-medium text-primary">
+            <Brain className="h-3.5 w-3.5" />
+            Explain this cell
+          </div>
+          <h3 className="mt-3 font-display text-2xl font-semibold tracking-normal">
+            Cell R{event.row} C{event.column}: {event.correctNumber}
+          </h3>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
+            You tried {event.attemptedNumber}. The correct value is {event.correctNumber}; here is
+            the deterministic coach view for that cell.
+          </p>
+        </div>
+        <Button onClick={onBack} type="button" variant="secondary">
+          Back to mistakes
+        </Button>
+      </motion.div>
+
+      <motion.div className="rounded-lg border border-primary/25 bg-primary/10 p-5" variants={metricItem}>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <div className="text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">
+              Coach strategy
+            </div>
+            <div className="mt-2 font-display text-2xl font-semibold">{explanation.strategy}</div>
+          </div>
+          <div className="rounded-md border border-primary/25 bg-background/45 px-4 py-3 text-center">
+            <div className="text-xs text-muted-foreground">Correct value</div>
+            <div className="mt-1 font-display text-3xl font-semibold text-primary">
+              {event.correctNumber}
+            </div>
+          </div>
+        </div>
+        <p className="mt-4 text-sm leading-6 text-muted-foreground">{explanation.reasoning}</p>
+      </motion.div>
+
+      <motion.div className="grid gap-3 sm:grid-cols-3" variants={metricItem}>
+        <ExplanationMetric label="Candidates" value={explanation.candidates.join(", ") || `${event.correctNumber}`} />
+        <ExplanationMetric label="Row / Column" value={`R${event.row} / C${event.column}`} />
+        <ExplanationMetric label="Box" value={event.box.toString()} />
+      </motion.div>
+    </motion.div>
+  );
+}
+
+function ExplanationMetric({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-lg border border-border/70 bg-background/45 p-4">
+      <div className="text-xs text-muted-foreground">{label}</div>
+      <div className="mt-1 font-display text-xl font-semibold">{value}</div>
+    </div>
   );
 }
 

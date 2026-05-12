@@ -14,6 +14,34 @@ import {
 import { isSolved } from "@/lib/sudoku/validator";
 
 type NotesGrid = SudokuValue[][];
+export type GameMode = "play" | "daily";
+export type MistakeEvent = {
+  id: string;
+  cellIndex: number;
+  attemptedNumber: SudokuValue;
+  correctNumber: SudokuValue;
+  row: number;
+  column: number;
+  box: number;
+  elapsedSeconds: number;
+  occurredAt: string;
+  difficulty: SudokuDifficulty;
+  mode: GameMode;
+};
+
+export type RestorableGameProgress = {
+  puzzle: SudokuPuzzle;
+  difficulty: SudokuDifficulty;
+  board: SudokuGrid;
+  notes: NotesGrid;
+  elapsedSeconds: number;
+  mistakes: number;
+  hintsUsed: number;
+  notesMode: boolean;
+  selectedIndex: number | null;
+  mistakeEvents: MistakeEvent[];
+};
+
 export type CompletedUnits = {
   rows: boolean[];
   columns: boolean[];
@@ -35,10 +63,12 @@ type GameState = {
   solution: SudokuGrid;
   givenCells: boolean[];
   notes: NotesGrid;
+  mode: GameMode;
   selectedIndex: number | null;
   errorFeedback: { index: number; token: number } | null;
   notesMode: boolean;
   mistakes: number;
+  mistakeEvents: MistakeEvent[];
   hintsUsed: number;
   elapsedSeconds: number;
   isComplete: boolean;
@@ -46,6 +76,8 @@ type GameState = {
   completedUnitPulse: CompletedUnitPulse;
   initializeGeneratedPuzzle: () => void;
   loadPuzzle: (puzzle: SudokuPuzzle) => void;
+  restoreGameProgress: (progress: RestorableGameProgress) => void;
+  setMode: (mode: GameMode) => void;
   setDifficulty: (difficulty: SudokuDifficulty) => void;
   startNewPuzzle: () => void;
   selectCell: (index: number) => void;
@@ -81,10 +113,12 @@ function createGameState(
     solution,
     givenCells: board.map((value) => value !== null),
     notes: emptyNotes(),
+    mode: "play" as GameMode,
     selectedIndex: board.findIndex((value) => value === null),
     errorFeedback: null,
     notesMode: false,
     mistakes: 0,
+    mistakeEvents: [],
     hintsUsed: 0,
     elapsedSeconds: 0,
     isComplete: false,
@@ -205,13 +239,44 @@ export const useGameStore = create<GameState>((set) => ({
         return state;
       }
 
-      return createGameState(puzzle, puzzle.difficulty, true);
+      return {
+        ...createGameState(puzzle, puzzle.difficulty, true),
+        mode: state.mode,
+      };
     }),
+
+  restoreGameProgress: (progress) =>
+    set((state) => {
+      const baseState = createGameState(progress.puzzle, progress.difficulty, true);
+      const nextBoard = progress.board.length === 81 ? progress.board : baseState.board;
+      const nextNotes = progress.notes.length === 81 ? progress.notes : baseState.notes;
+      const completedUnits = getCompletedUnits(nextBoard, baseState.solution);
+
+      return {
+        ...baseState,
+        mode: state.mode,
+        board: nextBoard,
+        notes: nextNotes,
+        selectedIndex: progress.selectedIndex,
+        notesMode: progress.notesMode,
+        mistakes: progress.mistakes,
+        mistakeEvents: progress.mistakeEvents,
+        hintsUsed: progress.hintsUsed,
+        elapsedSeconds: progress.elapsedSeconds,
+        isComplete: isSolved(nextBoard, baseState.solution),
+        completedUnits,
+      };
+    }),
+
+  setMode: (mode) => set({ mode }),
 
   setDifficulty: (difficulty) => set({ selectedDifficulty: difficulty }),
 
   startNewPuzzle: () =>
-    set((state) => createGameState(generateSudokuPuzzle(state.selectedDifficulty), state.selectedDifficulty, true)),
+    set((state) => ({
+      ...createGameState(generateSudokuPuzzle(state.selectedDifficulty), state.selectedDifficulty, true),
+      mode: state.mode,
+    })),
 
   selectCell: (index) => {
     if (index < 0 || index > 80) {
@@ -242,6 +307,17 @@ export const useGameStore = create<GameState>((set) => ({
       if (value !== state.solution[index]) {
         return {
           mistakes: state.mistakes + 1,
+          mistakeEvents: [
+            ...state.mistakeEvents,
+            createMistakeEvent({
+              attemptedNumber: value,
+              correctNumber: state.solution[index]!,
+              difficulty: state.currentPuzzle.difficulty,
+              elapsedSeconds: state.elapsedSeconds,
+              index,
+              mode: state.mode,
+            }),
+          ],
           errorFeedback: {
             index,
             token: (state.errorFeedback?.token ?? 0) + 1,
@@ -327,7 +403,10 @@ export const useGameStore = create<GameState>((set) => ({
 
   resetGame: () =>
     set((state) =>
-      createGameState(state.currentPuzzle, state.selectedDifficulty, state.hasGeneratedInitialPuzzle),
+      ({
+        ...createGameState(state.currentPuzzle, state.selectedDifficulty, state.hasGeneratedInitialPuzzle),
+        mode: state.mode,
+      }),
     ),
 
   tick: () =>
@@ -335,3 +414,36 @@ export const useGameStore = create<GameState>((set) => ({
       elapsedSeconds: state.isComplete ? state.elapsedSeconds : state.elapsedSeconds + 1,
     })),
 }));
+
+function createMistakeEvent({
+  attemptedNumber,
+  correctNumber,
+  difficulty,
+  elapsedSeconds,
+  index,
+  mode,
+}: {
+  attemptedNumber: SudokuValue;
+  correctNumber: SudokuValue;
+  difficulty: SudokuDifficulty;
+  elapsedSeconds: number;
+  index: number;
+  mode: GameMode;
+}): MistakeEvent {
+  const row = Math.floor(index / 9) + 1;
+  const column = (index % 9) + 1;
+
+  return {
+    id: `${mode}-${index}-${elapsedSeconds}-${Date.now()}`,
+    cellIndex: index,
+    attemptedNumber,
+    correctNumber,
+    row,
+    column,
+    box: Math.floor((row - 1) / 3) * 3 + Math.floor((column - 1) / 3) + 1,
+    elapsedSeconds,
+    occurredAt: new Date().toISOString(),
+    difficulty,
+    mode,
+  };
+}

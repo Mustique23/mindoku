@@ -38,6 +38,10 @@ import {
 } from "@/lib/leaderboard/dailyResults";
 import { calculateBrainScore } from "@/lib/scoring/brainScore";
 import { getBrainSharpnessResultCopy } from "@/lib/scoring/resultCopy";
+import {
+  saveGameSessionToSupabase,
+  type GameSessionSaveStatus,
+} from "@/lib/supabase/gameSessions";
 import { getCandidates } from "@/lib/sudoku/candidates";
 import { explainSelectedCell, type CoachExplanation } from "@/lib/sudoku/coach";
 import { getDifficultyLabel, type SudokuDifficulty } from "@/lib/sudoku/puzzles";
@@ -66,10 +70,13 @@ export function DailyChallenge() {
     givenCells,
     selectedIndex,
     mistakes,
+    mistakeEvents,
     hintsUsed,
     elapsedSeconds,
     isComplete,
     loadPuzzle,
+    selectCell,
+    setMode,
     useHint,
   } = useGameStore();
   const [coachState, setCoachState] = useState<{
@@ -77,8 +84,10 @@ export function DailyChallenge() {
     explanation: CoachExplanation;
     puzzleId: string;
   } | null>(null);
+  const [sessionSaveStatus, setSessionSaveStatus] = useState<GameSessionSaveStatus | null>(null);
 
   useEffect(() => {
+    setMode("daily");
     window.queueMicrotask(() => {
       const todayResult = getDailyResult(dateKey);
       setCompletedResult(todayResult);
@@ -88,7 +97,7 @@ export function DailyChallenge() {
         loadPuzzle(dailyPuzzle);
       }
     });
-  }, [dailyPuzzle, dateKey, loadPuzzle]);
+  }, [dailyPuzzle, dateKey, loadPuzzle, setMode]);
 
   const filledCells = board.filter(Boolean).length;
   const givenCount = givenCells.filter(Boolean).length;
@@ -148,6 +157,20 @@ export function DailyChallenge() {
     void saveDailyResultToSupabase(savedResult, nextStreak.currentStreak || 1).then(
       setLeaderboardStatus,
     );
+    void saveGameSessionToSupabase({
+      mode: "daily",
+      puzzleId: dailyPuzzle.id,
+      challengeDate: dateKey,
+      difficulty: dailyPuzzle.difficulty,
+      brainSharpness: result.brainScore,
+      accuracy: result.accuracy,
+      solveTimeSeconds: elapsedSeconds,
+      mistakes,
+      hintsUsed,
+      xpGained: result.xpGained,
+      completedAt: savedResult.completedAt,
+      mistakeEvents,
+    }).then(setSessionSaveStatus);
   }, [
     completedResult,
     currentPuzzle.id,
@@ -157,6 +180,7 @@ export function DailyChallenge() {
     elapsedSeconds,
     hintsUsed,
     isComplete,
+    mistakeEvents,
     mistakes,
     result.accuracy,
     result.brainScore,
@@ -173,6 +197,20 @@ export function DailyChallenge() {
     void saveDailyResultToSupabase(completedResult, streak.currentStreak || 1).then(
       setLeaderboardStatus,
     );
+    void saveGameSessionToSupabase({
+      mode: "daily",
+      puzzleId: completedResult.puzzleId,
+      challengeDate: completedResult.date,
+      difficulty: completedResult.difficulty,
+      brainSharpness: completedResult.brainScore,
+      accuracy: completedResult.accuracy,
+      solveTimeSeconds: completedResult.time,
+      mistakes: completedResult.mistakes,
+      hintsUsed: completedResult.hintsUsed,
+      xpGained: completedResult.xpGained,
+      completedAt: completedResult.completedAt,
+      mistakeEvents: [],
+    }).then(setSessionSaveStatus);
   }, [completedResult, showResult, streak.currentStreak]);
 
   if (completedResult && !showResult) {
@@ -264,10 +302,24 @@ export function DailyChallenge() {
         elapsedSeconds={elapsedSeconds}
         hintsUsed={hintsUsed}
         isOpen={showResult}
+        mistakeEvents={mistakeEvents}
         mistakes={mistakes}
+        onExplainMistake={(cellIndex) => {
+          const explanationBoard = board.map((value, index) =>
+            index === cellIndex ? null : value,
+          );
+          selectCell(cellIndex);
+          setCoachState({
+            boardKey,
+            explanation: explainSelectedCell(explanationBoard, solution, cellIndex),
+            puzzleId: currentPuzzle.id,
+          });
+          return explainSelectedCell(explanationBoard, solution, cellIndex);
+        }}
         onTrainTomorrow={() => setShowResult(false)}
         onTryAnother={() => router.push("/play")}
         result={result}
+        sessionSaveMessage={sessionSaveStatus?.message ?? leaderboardStatus?.message ?? null}
         streak={streak.currentStreak}
       />
     </PageShell>

@@ -6,14 +6,24 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useGameStore } from "@/store/gameStore";
 
-export function GameControls({ showNewPuzzle = true }: { showNewPuzzle?: boolean }) {
+export function GameControls({
+  onNewPuzzle,
+  onResetGame,
+  showNewPuzzle = true,
+}: {
+  onNewPuzzle?: () => void;
+  onResetGame?: () => void;
+  showNewPuzzle?: boolean;
+}) {
   const { notesMode, isComplete, toggleNotesMode, useHint, resetGame, startNewPuzzle } =
     useGameStore();
+  const handleNewPuzzle = onNewPuzzle ?? startNewPuzzle;
+  const handleResetGame = onResetGame ?? resetGame;
 
   return (
     <div className="grid grid-cols-2 gap-2">
       {showNewPuzzle && (
-        <Button className="col-span-2" onClick={startNewPuzzle} type="button">
+        <Button className="col-span-2" onClick={handleNewPuzzle} type="button">
           <RefreshCw className="h-4 w-4" />
           New Puzzle
         </Button>
@@ -32,7 +42,7 @@ export function GameControls({ showNewPuzzle = true }: { showNewPuzzle?: boolean
         <Lightbulb className="h-4 w-4" />
         Hint
       </Button>
-      <Button className="col-span-2" onClick={resetGame} type="button" variant="secondary">
+      <Button className="col-span-2" onClick={handleResetGame} type="button" variant="secondary">
         <RotateCcw className="h-4 w-4" />
         Reset
       </Button>

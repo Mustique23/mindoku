@@ -77,3 +77,68 @@ Leaderboard behavior:
 - Today shows results for the current challenge date.
 - Global shows each user's best saved Brain Sharpness result.
 - City shows saved results matching the signed-in player's current profile city.
+
+## Game Sessions History
+
+Run `supabase/game_sessions.sql` after `profiles` and `daily_results` exist. The migration is safe
+for existing Supabase projects: it creates `game_sessions` if missing, then adds every app-required
+column with `alter table ... add column if not exists ...` before creating indexes or RLS policies.
+
+The app expects `game_sessions` to contain these columns:
+
+```sql
+id uuid
+user_id uuid
+mode text -- 'play' or 'daily'
+puzzle_key text -- generated/local Mindoku puzzle id
+challenge_date date
+difficulty text -- 'easy', 'medium', 'hard', or 'expert'
+brain_sharpness integer
+accuracy integer
+solve_time_seconds integer
+mistakes integer
+hints_used integer
+xp_gained integer
+completed_at timestamptz
+mistake_events jsonb
+created_at timestamptz
+```
+
+Older databases may already have a `puzzle_id uuid` column. Mindoku does not write generated puzzle
+ids into that column because local puzzle ids are not UUIDs. The migration leaves `puzzle_id` in
+place if it exists, relaxes its default/not-null requirement, and uses `puzzle_key text` for app
+inserts and profile history.
+
+Required policies are included in the migration:
+
+```sql
+create policy "Users can insert their own game sessions"
+on public.game_sessions
+for insert
+to authenticated
+with check (auth.uid() = user_id);
+
+create policy "Users can select their own game sessions"
+on public.game_sessions
+for select
+to authenticated
+using (auth.uid() = user_id);
+```
+
+There are intentionally no update or delete policies for `game_sessions` in the MVP. Focus Mode and
+Daily Challenge both insert completed sessions for signed-in users. Signed-out users still see their
+local result, with a prompt to sign in before training history can be saved.
+
+The migration also tries to add a partial unique index so the same signed-in user does not save
+multiple history rows for the same Daily Challenge date:
+
+```sql
+create unique index if not exists game_sessions_daily_once_idx
+on public.game_sessions (user_id, challenge_date)
+where mode = 'daily' and challenge_date is not null;
+```
+
+If an older database already has duplicate daily rows, the migration prints a notice and continues.
+Remove duplicate daily rows and rerun `supabase/game_sessions.sql` to add that unique index.
+
+No `service_role` key is required or used by the app.
