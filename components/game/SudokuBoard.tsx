@@ -1,0 +1,90 @@
+"use client";
+
+import { useEffect, useMemo } from "react";
+
+import { SudokuCell } from "@/components/game/SudokuCell";
+import type { SudokuValue } from "@/lib/sudoku/puzzles";
+import { getBoxStart, getColumn, getConflictingIndexes, getRow } from "@/lib/sudoku/validator";
+import { cn } from "@/lib/utils";
+import { useGameStore } from "@/store/gameStore";
+
+export function SudokuBoard() {
+  const {
+    board,
+    notes,
+    givenCells,
+    selectedIndex,
+    isComplete,
+    selectCell,
+    placeNumber,
+    clearCell,
+  } = useGameStore();
+
+  const conflicts = useMemo(() => getConflictingIndexes(board), [board]);
+  const selectedValue = selectedIndex === null ? null : board[selectedIndex];
+  const selectedRow = selectedIndex === null ? null : getRow(selectedIndex);
+  const selectedColumn = selectedIndex === null ? null : getColumn(selectedIndex);
+  const selectedBoxStart = selectedIndex === null ? null : getBoxStart(selectedIndex);
+
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.metaKey || event.ctrlKey || event.altKey) {
+        return;
+      }
+
+      if (/^[1-9]$/.test(event.key)) {
+        event.preventDefault();
+        placeNumber(Number(event.key) as SudokuValue);
+      }
+
+      if (event.key === "Backspace" || event.key === "Delete") {
+        event.preventDefault();
+        clearCell();
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [clearCell, placeNumber]);
+
+  return (
+    <div
+      className={cn(
+        "grid aspect-square w-full max-w-[min(92vw,620px)] grid-cols-9 overflow-hidden rounded-lg border border-primary/35 bg-card shadow-glow",
+        isComplete && "border-success/50",
+      )}
+    >
+      {board.map((value, index) => {
+        const row = getRow(index);
+        const column = getColumn(index);
+        const isSelected = selectedIndex === index;
+        const isPeer =
+          selectedIndex !== null &&
+          (row === selectedRow ||
+            column === selectedColumn ||
+            (index >= selectedBoxStart! &&
+              index < selectedBoxStart! + 21 &&
+              Math.floor((index - selectedBoxStart!) / 9) < 3 &&
+              ((index - selectedBoxStart!) % 9) < 3));
+        const isSameNumber = Boolean(value && selectedValue && value === selectedValue);
+
+        return (
+          <SudokuCell
+            index={index}
+            isComplete={isComplete}
+            isConflict={conflicts.has(index)}
+            isGiven={givenCells[index]}
+            isPeer={isPeer && !isSelected}
+            isSameNumber={isSameNumber && !isSelected}
+            isSelected={isSelected}
+            key={index}
+            notes={notes[index]}
+            onSelect={selectCell}
+            value={value}
+          />
+        );
+      })}
+    </div>
+  );
+}

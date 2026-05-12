@@ -1,0 +1,34 @@
+"use client";
+
+import { Lightbulb, Pencil, RotateCcw } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { useGameStore } from "@/store/gameStore";
+
+export function GameControls() {
+  const { notesMode, isComplete, toggleNotesMode, useHint, resetGame } = useGameStore();
+
+  return (
+    <div className="grid grid-cols-3 gap-2">
+      <Button
+        className={cn(notesMode && "border-primary/60 bg-primary/15 text-primary hover:bg-primary/20")}
+        disabled={isComplete}
+        onClick={toggleNotesMode}
+        type="button"
+        variant="outline"
+      >
+        <Pencil className="h-4 w-4" />
+        Notes
+      </Button>
+      <Button disabled={isComplete} onClick={useHint} type="button" variant="outline">
+        <Lightbulb className="h-4 w-4" />
+        Hint
+      </Button>
+      <Button onClick={resetGame} type="button" variant="secondary">
+        <RotateCcw className="h-4 w-4" />
+        Reset
+      </Button>
+    </div>
+  );
+}
