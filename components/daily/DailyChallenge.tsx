@@ -8,6 +8,7 @@ import {
   Brain,
   CalendarCheck,
   Flame,
+  Gauge,
   Lightbulb,
   Timer,
   Trophy,
@@ -33,6 +34,7 @@ import {
   type DailyStreak,
 } from "@/lib/daily/progress";
 import { calculateBrainScore } from "@/lib/scoring/brainScore";
+import { getBrainSharpnessResultCopy } from "@/lib/scoring/resultCopy";
 import { getCandidates } from "@/lib/sudoku/candidates";
 import { getDifficultyLabel } from "@/lib/sudoku/puzzles";
 import { useGameStore } from "@/store/gameStore";
@@ -163,8 +165,8 @@ export function DailyChallenge() {
                 Measure your Brain Sharpness
               </h1>
               <p className="mt-3 max-w-2xl text-sm leading-6 text-muted-foreground sm:text-base">
-                Your daily mental gym is ready. One shared puzzle today, one clean score, one
-                focused session.
+                Your daily mental gym is ready. One shared puzzle, one clear read on your focus,
+                one quiet win for your future self.
               </p>
             </div>
             <div className="grid grid-cols-3 gap-2 sm:min-w-80">
@@ -189,7 +191,7 @@ export function DailyChallenge() {
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <CardTitle>Daily ritual</CardTitle>
-                  <CardDescription>One shared puzzle today. No rerolls, no Supabase yet.</CardDescription>
+                  <CardDescription>One shared puzzle today. Measure clarity under calm pressure.</CardDescription>
                 </div>
                 <Badge variant={isComplete ? "success" : "default"}>
                   {getDifficultyLabel(dailyPuzzle.difficulty)}
@@ -272,43 +274,59 @@ function CompletedDailySummary({
   result: DailyResult;
   streak: DailyStreak;
 }) {
+  const resultCopy = getBrainSharpnessResultCopy(result.brainScore);
+
   return (
     <PageShell className="max-w-5xl pt-8">
       <motion.section
         animate={{ opacity: 1, y: 0 }}
-        className="overflow-hidden rounded-lg border border-success/25 bg-card/85 shadow-glow"
+        className="overflow-hidden rounded-lg border border-success/25 bg-card/85 shadow-[0_0_80px_rgb(34_197_94_/_0.12)]"
         initial={{ opacity: 0, y: 12 }}
         transition={{ duration: 0.24, ease: "easeOut" }}
       >
-        <div className="border-b border-border/70 bg-secondary/35 p-6 sm:p-8">
-          <Badge variant="success">You trained your focus today</Badge>
-          <h1 className="mt-4 font-display text-3xl font-semibold tracking-normal sm:text-5xl">
-            Today&apos;s Brain Challenge is complete.
-          </h1>
-          <p className="mt-3 max-w-2xl text-sm leading-6 text-muted-foreground sm:text-base">
-            {displayDate} is logged. Come back tomorrow for a fresh shared puzzle and another
-            Brain Sharpness check.
-          </p>
+        <div className="grid gap-6 border-b border-border/70 bg-secondary/30 p-6 sm:grid-cols-[1fr_220px] sm:p-8">
+          <div>
+            <Badge variant="success">You trained your focus today</Badge>
+            <h1 className="mt-4 font-display text-3xl font-semibold tracking-normal sm:text-5xl">
+              {resultCopy.title}
+            </h1>
+            <p className="mt-3 max-w-2xl text-sm leading-6 text-muted-foreground sm:text-base">
+              {displayDate} is logged. {resultCopy.message} Come back tomorrow to keep your clarity
+              streak.
+            </p>
+          </div>
+          <div className="rounded-lg border border-primary/25 bg-primary/10 p-5 text-center">
+            <div className="mx-auto mb-3 grid h-10 w-10 place-items-center rounded-md border border-primary/30 bg-primary/15 text-primary">
+              <Gauge className="h-5 w-5" />
+            </div>
+            <div className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
+              Brain Sharpness
+            </div>
+            <div className="mt-2 font-display text-6xl font-semibold leading-none text-primary">
+              {result.brainScore}
+            </div>
+            <div className="mt-2 text-xs text-muted-foreground">today&apos;s score</div>
+          </div>
         </div>
 
         <div className="grid gap-5 p-6 sm:p-8">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <PanelMetric label="Brain Sharpness" value={result.brainScore.toString()} />
-            <PanelMetric label="Solve time" value={formatTime(result.time)} />
+            <PanelMetric label="Focused time" value={formatTime(result.time)} />
             <PanelMetric label="Accuracy" value={`${result.accuracy}%`} />
-            <PanelMetric label="Current streak" value={`${streak.currentStreak}`} />
+            <PanelMetric label="Clarity streak" value={`${streak.currentStreak}`} />
+            <PanelMetric label="Faster than" value={`${result.fasterThanPercent}%`} />
           </div>
 
           <div className="grid gap-3 sm:grid-cols-3">
             <SummaryTile icon={Brain} label="XP gained" value={`+${result.xpGained} XP`} />
             <SummaryTile
               icon={Trophy}
-              label="Demo comparison"
-              value={`Faster than ${result.fasterThanPercent}%`}
+              label="Daily comparison"
+              value="Shared field"
             />
             <SummaryTile
               icon={CalendarCheck}
-              label="Daily puzzle"
+              label="Training load"
               value={getDifficultyLabel(result.difficulty)}
             />
           </div>
@@ -321,7 +339,7 @@ function CompletedDailySummary({
               </Link>
             </Button>
             <Button asChild variant="outline">
-              <Link href="/play">Try another puzzle</Link>
+              <Link href="/play">Train Again</Link>
             </Button>
           </div>
         </div>

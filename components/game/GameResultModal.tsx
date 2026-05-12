@@ -1,13 +1,29 @@
 "use client";
 
 import Link from "next/link";
-import { motion } from "framer-motion";
-import { ArrowRight, CalendarClock, Medal, RotateCw, Trophy, Zap } from "lucide-react";
+import { useEffect, useState, type ComponentType } from "react";
+import { motion, type Variants } from "framer-motion";
+import {
+  ArrowRight,
+  CalendarClock,
+  Clock3,
+  Flame,
+  Gauge,
+  Medal,
+  RotateCw,
+  ShieldCheck,
+  Sparkles,
+  Target,
+  Trophy,
+  Zap,
+} from "lucide-react";
 
-import { Button } from "@/components/ui/button";
 import { formatTime } from "@/components/game/GameTimer";
+import { Button } from "@/components/ui/button";
 import type { BrainScoreBreakdown } from "@/lib/scoring/brainScore";
+import { getBrainSharpnessResultCopy } from "@/lib/scoring/resultCopy";
 import { getDifficultyLabel, type SudokuDifficulty } from "@/lib/sudoku/puzzles";
+import { cn } from "@/lib/utils";
 
 type GameResultModalProps = {
   isOpen: boolean;
@@ -23,10 +39,35 @@ type GameResultModalProps = {
   onTrainTomorrow?: () => void;
 };
 
+const metricContainer: Variants = {
+  hidden: {},
+  visible: {
+    transition: {
+      staggerChildren: 0.065,
+      delayChildren: 0.22,
+    },
+  },
+};
+
+const metricItem: Variants = {
+  hidden: {
+    opacity: 0,
+    y: 10,
+  },
+  visible: {
+    opacity: 1,
+    y: 0,
+    transition: {
+      duration: 0.28,
+      ease: "easeOut",
+    },
+  },
+};
+
 export function GameResultModal({
   isOpen,
-  title = "You trained your focus today",
-  subtitle = "A complete session logged for your Brain Sharpness.",
+  title,
+  subtitle,
   elapsedSeconds,
   mistakes,
   hintsUsed,
@@ -40,94 +81,141 @@ export function GameResultModal({
     return null;
   }
 
+  const resultCopy = getBrainSharpnessResultCopy(result.brainScore);
+  const resultTitle = title ?? resultCopy.title;
+  const resultSubtitle =
+    subtitle ??
+    `${resultCopy.message} Come back tomorrow to keep your clarity streak.`;
+
   return (
     <motion.div
       animate={{ opacity: 1 }}
-      className="fixed inset-0 z-50 grid place-items-center bg-background/82 px-4 py-6 backdrop-blur-xl"
+      aria-label="Puzzle completion result"
+      aria-modal="true"
+      className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-background/84 px-4 py-6 backdrop-blur-xl"
       initial={{ opacity: 0 }}
       role="dialog"
-      aria-modal="true"
-      aria-label="Puzzle completion result"
+      transition={{ duration: 0.22, ease: "easeOut" }}
     >
       <motion.div
         animate={{ opacity: 1, scale: 1, y: 0 }}
-        className="w-full max-w-3xl overflow-hidden rounded-lg border border-primary/25 bg-card shadow-glow"
-        initial={{ opacity: 0, scale: 0.98, y: 16 }}
-        transition={{ duration: 0.28, ease: "easeOut" }}
+        className="relative w-full max-w-3xl overflow-hidden rounded-lg border border-primary/25 bg-card shadow-[0_0_80px_rgb(129_140_248_/_0.16)]"
+        initial={{ opacity: 0, scale: 0.975, y: 18 }}
+        transition={{ duration: 0.34, ease: [0.16, 1, 0.3, 1] }}
       >
-        <div className="border-b border-border/70 bg-secondary/35 p-5 sm:p-6">
-          <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+        <motion.div
+          animate={{ opacity: [0.35, 0.62, 0.35] }}
+          className="pointer-events-none absolute inset-x-10 top-0 h-px bg-primary/70"
+          transition={{ duration: 2.8, repeat: Infinity, ease: "easeInOut" }}
+        />
+
+        <div className="grid gap-6 border-b border-border/70 bg-secondary/30 p-5 sm:grid-cols-[1fr_240px] sm:p-7">
+          <div className="flex flex-col justify-between gap-5">
             <div>
-              <div className="inline-flex items-center gap-2 rounded-full border border-success/30 bg-success/10 px-3 py-1 text-xs font-medium text-success">
-                <Medal className="h-3.5 w-3.5" />
-                Workout complete
-              </div>
-              <h2 className="mt-4 font-display text-3xl font-semibold tracking-normal sm:text-4xl">
-                {title}
-              </h2>
-              <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">{subtitle}</p>
-            </div>
-            <div className="rounded-lg border border-primary/25 bg-primary/10 p-4 text-center">
-              <div className="text-xs font-medium text-muted-foreground">Brain Sharpness</div>
               <motion.div
                 animate={{ opacity: 1, y: 0 }}
-                className="mt-1 font-display text-5xl font-semibold text-primary"
-                initial={{ opacity: 0, y: 8 }}
-                transition={{ delay: 0.12, duration: 0.25 }}
+                className="inline-flex items-center gap-2 rounded-full border border-success/30 bg-success/10 px-3 py-1 text-xs font-medium text-success"
+                initial={{ opacity: 0, y: 6 }}
+                transition={{ delay: 0.1, duration: 0.24 }}
               >
-                {result.brainScore}
+                <Medal className="h-3.5 w-3.5" />
+                {resultCopy.badge}
               </motion.div>
-              <div className="mt-1 text-xs text-muted-foreground">out of 100</div>
+              <motion.h2
+                animate={{ opacity: 1, y: 0 }}
+                className="mt-4 font-display text-3xl font-semibold tracking-normal sm:text-5xl"
+                initial={{ opacity: 0, y: 10 }}
+                transition={{ delay: 0.16, duration: 0.28, ease: "easeOut" }}
+              >
+                {resultTitle}
+              </motion.h2>
+              <motion.p
+                animate={{ opacity: 1, y: 0 }}
+                className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground sm:text-base"
+                initial={{ opacity: 0, y: 10 }}
+                transition={{ delay: 0.22, duration: 0.28, ease: "easeOut" }}
+              >
+                {resultSubtitle}
+              </motion.p>
             </div>
+
+            <motion.div
+              animate={{ opacity: 1, y: 0 }}
+              className="inline-flex w-fit items-center gap-2 rounded-md border border-border/70 bg-background/45 px-3 py-2 text-sm text-muted-foreground"
+              initial={{ opacity: 0, y: 8 }}
+              transition={{ delay: 0.34, duration: 0.25, ease: "easeOut" }}
+            >
+              <Trophy className="h-4 w-4 text-warning" />
+              Faster than {result.fasterThanPercent}% of players today
+            </motion.div>
           </div>
+
+          <motion.div
+            animate={{ opacity: 1, scale: 1 }}
+            className="grid min-h-56 place-items-center rounded-lg border border-primary/25 bg-primary/10 p-5 text-center shadow-[inset_0_0_36px_rgb(129_140_248_/_0.08)]"
+            initial={{ opacity: 0, scale: 0.94 }}
+            transition={{ delay: 0.18, duration: 0.32, ease: "easeOut" }}
+          >
+            <div>
+              <div className="mx-auto mb-3 grid h-10 w-10 place-items-center rounded-md border border-primary/30 bg-primary/15 text-primary">
+                <Gauge className="h-5 w-5" />
+              </div>
+              <div className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
+                Brain Sharpness
+              </div>
+              <div className="mt-2 font-display text-7xl font-semibold leading-none text-primary sm:text-8xl">
+                <CountUpScore value={result.brainScore} />
+              </div>
+              <div className="mt-2 text-xs text-muted-foreground">out of 100</div>
+            </div>
+          </motion.div>
         </div>
 
-        <div className="grid gap-5 p-5 sm:p-6">
+        <motion.div
+          animate="visible"
+          className="grid gap-5 p-5 sm:p-7"
+          initial="hidden"
+          variants={metricContainer}
+        >
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <ResultMetric label="Solve time" value={formatTime(elapsedSeconds)} />
-            <ResultMetric label="Accuracy" value={`${result.accuracy}%`} />
-            <ResultMetric label="Mistakes" value={mistakes.toString()} />
-            <ResultMetric label="Hints used" value={hintsUsed.toString()} />
+            <ResultMetric icon={Clock3} label="Focused time" value={formatTime(elapsedSeconds)} />
+            <ResultMetric icon={Target} label="Accuracy" value={`${result.accuracy}%`} />
+            <ResultMetric icon={ShieldCheck} label="Mistakes" value={mistakes.toString()} />
+            <ResultMetric icon={Sparkles} label="Hints used" value={hintsUsed.toString()} />
           </div>
 
           <div className="grid gap-3 sm:grid-cols-3">
+            <HighlightMetric icon={Zap} label="XP gained" tone="primary" value={`+${result.xpGained} XP`} />
             <HighlightMetric
-              icon={Zap}
-              label="XP gained"
-              value={`+${result.xpGained} XP`}
-              tone="primary"
+              icon={Flame}
+              label="Clarity streak"
+              tone="success"
+              value={`${streak} day${streak === 1 ? "" : "s"}`}
             />
             <HighlightMetric
               icon={CalendarClock}
-              label="Streak update"
-              value={`${streak} day${streak === 1 ? "" : "s"}`}
-              tone="success"
-            />
-            <HighlightMetric
-              icon={Trophy}
-              label="Today's pace"
-              value={`Faster than ${result.fasterThanPercent}%`}
-              tone="warning"
+              label="Difficulty"
+              tone="secondary"
+              value={getDifficultyLabel(difficulty)}
             />
           </div>
 
-          <div className="rounded-lg border border-border/70 bg-background/45 p-4">
+          <motion.div
+            className="rounded-lg border border-border/70 bg-background/45 p-4"
+            variants={metricItem}
+          >
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <div className="text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">
-                  Difficulty
-                </div>
-                <div className="mt-1 font-display text-xl font-semibold">
-                  {getDifficultyLabel(difficulty)}
-                </div>
+                <div className="font-display text-lg font-semibold">You trained your focus today.</div>
+                <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                  One focused session beats another scroll.
+                </p>
               </div>
-              <p className="max-w-md text-sm leading-6 text-muted-foreground">
-                You solved faster than {result.fasterThanPercent}% of players today.
-              </p>
+              <div className="text-sm font-medium text-primary">Your Brain Sharpness is up.</div>
             </div>
-          </div>
+          </motion.div>
 
-          <div className="grid gap-2 sm:grid-cols-3">
+          <motion.div className="grid gap-2 sm:grid-cols-3" variants={metricItem}>
             <Button asChild type="button" variant="outline">
               <Link href="/leaderboard">
                 <Trophy className="h-4 w-4" />
@@ -136,34 +224,57 @@ export function GameResultModal({
             </Button>
             <Button onClick={onTryAnother} type="button">
               <RotateCw className="h-4 w-4" />
-              Try another puzzle
+              Train Again
             </Button>
-            <Button asChild={Boolean(!onTrainTomorrow)} onClick={onTrainTomorrow} type="button" variant="secondary">
-              {onTrainTomorrow ? (
-                <>
-                  Train again tomorrow
-                  <ArrowRight className="h-4 w-4" />
-                </>
-              ) : (
-                <Link href="/daily">
-                  Train again tomorrow
-                  <ArrowRight className="h-4 w-4" />
-                </Link>
-              )}
-            </Button>
-          </div>
-        </div>
+            <ComeBackTomorrowButton onTrainTomorrow={onTrainTomorrow} />
+          </motion.div>
+        </motion.div>
       </motion.div>
     </motion.div>
   );
 }
 
-function ResultMetric({ label, value }: { label: string; value: string }) {
+function CountUpScore({ value }: { value: number }) {
+  const [displayValue, setDisplayValue] = useState(0);
+
+  useEffect(() => {
+    let frameId = 0;
+    const startedAt = performance.now();
+    const duration = 900;
+
+    function tick(now: number) {
+      const progress = Math.min(1, (now - startedAt) / duration);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setDisplayValue(Math.round(value * eased));
+
+      if (progress < 1) {
+        frameId = requestAnimationFrame(tick);
+      }
+    }
+
+    frameId = requestAnimationFrame(tick);
+
+    return () => cancelAnimationFrame(frameId);
+  }, [value]);
+
+  return <>{displayValue}</>;
+}
+
+function ResultMetric({
+  icon: Icon,
+  label,
+  value,
+}: {
+  icon: ComponentType<{ className?: string }>;
+  label: string;
+  value: string;
+}) {
   return (
-    <div className="rounded-lg border border-border/70 bg-secondary/55 p-4">
+    <motion.div className="rounded-lg border border-border/70 bg-secondary/50 p-4" variants={metricItem}>
+      <Icon className="mb-3 h-4 w-4 text-primary" />
       <div className="text-xs text-muted-foreground">{label}</div>
       <div className="mt-1 font-display text-2xl font-semibold">{value}</div>
-    </div>
+    </motion.div>
   );
 }
 
@@ -173,24 +284,44 @@ function HighlightMetric({
   value,
   tone,
 }: {
-  icon: typeof Trophy;
+  icon: ComponentType<{ className?: string }>;
   label: string;
   value: string;
-  tone: "primary" | "success" | "warning";
+  tone: "primary" | "success" | "secondary";
 }) {
   const toneClass = {
     primary: "border-primary/25 bg-primary/10 text-primary",
     success: "border-success/25 bg-success/10 text-success",
-    warning: "border-warning/25 bg-warning/10 text-warning",
+    secondary: "border-border bg-secondary text-secondary-foreground",
   }[tone];
 
   return (
-    <div className="rounded-lg border border-border/70 bg-background/45 p-4">
-      <div className={`mb-3 grid h-9 w-9 place-items-center rounded-md border ${toneClass}`}>
+    <motion.div className="rounded-lg border border-border/70 bg-background/45 p-4" variants={metricItem}>
+      <div className={cn("mb-3 grid h-9 w-9 place-items-center rounded-md border", toneClass)}>
         <Icon className="h-4 w-4" />
       </div>
       <div className="text-xs text-muted-foreground">{label}</div>
       <div className="mt-1 font-display text-xl font-semibold">{value}</div>
-    </div>
+    </motion.div>
+  );
+}
+
+function ComeBackTomorrowButton({ onTrainTomorrow }: { onTrainTomorrow?: () => void }) {
+  if (onTrainTomorrow) {
+    return (
+      <Button onClick={onTrainTomorrow} type="button" variant="secondary">
+        Come Back Tomorrow
+        <ArrowRight className="h-4 w-4" />
+      </Button>
+    );
+  }
+
+  return (
+    <Button asChild type="button" variant="secondary">
+      <Link href="/daily">
+        Come Back Tomorrow
+        <ArrowRight className="h-4 w-4" />
+      </Link>
+    </Button>
   );
 }
