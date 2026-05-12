@@ -15,6 +15,7 @@ type SudokuCellProps = {
   isPeer: boolean;
   isSameNumber: boolean;
   isConflict: boolean;
+  errorFeedbackToken: number;
   isComplete: boolean;
   onSelect: (index: number) => void;
 };
@@ -28,6 +29,7 @@ export function SudokuCell({
   isPeer,
   isSameNumber,
   isConflict,
+  errorFeedbackToken,
   isComplete,
   onSelect,
 }: SudokuCellProps) {
@@ -38,7 +40,7 @@ export function SudokuCell({
     <motion.button
       animate={{
         scale: isSelected ? 1.035 : 1,
-        x: isConflict ? [0, -2, 2, 0] : 0,
+        x: errorFeedbackToken || isConflict ? [0, -2, 2, -1, 0] : 0,
       }}
       aria-label={`Sudoku cell row ${row + 1} column ${column + 1}`}
       className={cn(
@@ -58,6 +60,15 @@ export function SudokuCell({
       type="button"
       whileTap={{ scale: 0.97 }}
     >
+      {errorFeedbackToken > 0 && (
+        <motion.span
+          animate={{ opacity: 0 }}
+          className="pointer-events-none absolute inset-0 bg-destructive/20"
+          initial={{ opacity: 1 }}
+          key={errorFeedbackToken}
+          transition={{ duration: 0.38, ease: "easeOut" }}
+        />
+      )}
       {value ? (
         <motion.span
           animate={{ opacity: 1, y: 0 }}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { motion } from "framer-motion";
 import { Gauge, Lightbulb, Medal, Timer, TriangleAlert } from "lucide-react";
 
@@ -37,10 +37,17 @@ export function PlayGame() {
     hintsUsed,
     elapsedSeconds,
     isComplete,
+    initializeGeneratedPuzzle,
     setDifficulty,
   } = useGameStore();
+
+  useEffect(() => {
+    initializeGeneratedPuzzle();
+  }, [initializeGeneratedPuzzle]);
+
+  const selectedCellValue = selectedIndex === null ? null : board[selectedIndex];
   const selectedCandidates = useMemo(() => {
-    if (selectedIndex === null) {
+    if (selectedIndex === null || board[selectedIndex]) {
       return [];
     }
 
@@ -138,7 +145,9 @@ export function PlayGame() {
                 </div>
               ) : (
                 <p className="text-sm leading-6 text-muted-foreground">
-                  Select an empty cell to inspect possible candidates.
+                  {selectedCellValue
+                    ? `This cell is already filled with ${selectedCellValue}. Clear it to review candidates.`
+                    : "Select an empty cell to inspect possible candidates."}
                 </p>
               )}
             </CardContent>

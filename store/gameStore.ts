@@ -3,6 +3,7 @@
 import { create } from "zustand";
 
 import {
+  fallbackPuzzle,
   generateSudokuPuzzle,
   parseGrid,
   type SudokuDifficulty,
@@ -17,16 +18,19 @@ type NotesGrid = SudokuValue[][];
 type GameState = {
   currentPuzzle: SudokuPuzzle;
   selectedDifficulty: SudokuDifficulty;
+  hasGeneratedInitialPuzzle: boolean;
   board: SudokuGrid;
   solution: SudokuGrid;
   givenCells: boolean[];
   notes: NotesGrid;
   selectedIndex: number | null;
+  errorFeedback: { index: number; token: number } | null;
   notesMode: boolean;
   mistakes: number;
   hintsUsed: number;
   elapsedSeconds: number;
   isComplete: boolean;
+  initializeGeneratedPuzzle: () => void;
   setDifficulty: (difficulty: SudokuDifficulty) => void;
   startNewPuzzle: () => void;
   selectCell: (index: number) => void;
@@ -40,18 +44,24 @@ type GameState = {
 
 const emptyNotes = (): NotesGrid => Array.from({ length: 81 }, () => []);
 
-function createGameState(puzzle: SudokuPuzzle, selectedDifficulty = puzzle.difficulty) {
+function createGameState(
+  puzzle: SudokuPuzzle,
+  selectedDifficulty = puzzle.difficulty,
+  hasGeneratedInitialPuzzle = true,
+) {
   const board = parseGrid(puzzle.puzzle);
   const solution = parseGrid(puzzle.solution);
 
   return {
     currentPuzzle: puzzle,
     selectedDifficulty,
+    hasGeneratedInitialPuzzle,
     board,
     solution,
     givenCells: board.map((value) => value !== null),
     notes: emptyNotes(),
     selectedIndex: board.findIndex((value) => value === null),
+    errorFeedback: null,
     notesMode: false,
     mistakes: 0,
     hintsUsed: 0,
@@ -61,7 +71,7 @@ function createGameState(puzzle: SudokuPuzzle, selectedDifficulty = puzzle.diffi
 }
 
 function createInitialState() {
-  return createGameState(generateSudokuPuzzle("medium"), "medium");
+  return createGameState(fallbackPuzzle, "medium", false);
 }
 
 function withoutNote(notes: NotesGrid, index: number) {
@@ -85,10 +95,19 @@ function toggleNote(notes: NotesGrid, index: number, value: SudokuValue) {
 export const useGameStore = create<GameState>((set) => ({
   ...createInitialState(),
 
+  initializeGeneratedPuzzle: () =>
+    set((state) => {
+      if (state.hasGeneratedInitialPuzzle) {
+        return state;
+      }
+
+      return createGameState(generateSudokuPuzzle(state.selectedDifficulty), state.selectedDifficulty, true);
+    }),
+
   setDifficulty: (difficulty) => set({ selectedDifficulty: difficulty }),
 
   startNewPuzzle: () =>
-    set((state) => createGameState(generateSudokuPuzzle(state.selectedDifficulty), state.selectedDifficulty)),
+    set((state) => createGameState(generateSudokuPuzzle(state.selectedDifficulty), state.selectedDifficulty, true)),
 
   selectCell: (index) => {
     if (index < 0 || index > 80) {
@@ -106,9 +125,23 @@ export const useGameStore = create<GameState>((set) => ({
         return state;
       }
 
-      if (state.notesMode && !state.board[index]) {
+      if (state.notesMode) {
+        if (state.board[index]) {
+          return state;
+        }
+
         return {
           notes: toggleNote(state.notes, index, value),
+        };
+      }
+
+      if (value !== state.solution[index]) {
+        return {
+          mistakes: state.mistakes + 1,
+          errorFeedback: {
+            index,
+            token: (state.errorFeedback?.token ?? 0) + 1,
+          },
         };
       }
 
@@ -116,13 +149,12 @@ export const useGameStore = create<GameState>((set) => ({
         cellIndex === index ? value : cellValue,
       );
       const nextNotes = withoutNote(state.notes, index);
-      const wasWrongPlacement = value !== state.solution[index];
       const isComplete = isSolved(nextBoard, state.solution);
 
       return {
         board: nextBoard,
         notes: nextNotes,
-        mistakes: state.mistakes + (wasWrongPlacement ? 1 : 0),
+        errorFeedback: null,
         isComplete,
       };
     }),
@@ -138,6 +170,7 @@ export const useGameStore = create<GameState>((set) => ({
       return {
         board: state.board.map((value, valueIndex) => (valueIndex === index ? null : value)),
         notes: withoutNote(state.notes, index),
+        errorFeedback: null,
       };
     }),
 
@@ -163,12 +196,16 @@ export const useGameStore = create<GameState>((set) => ({
         board: nextBoard,
         notes: withoutNote(state.notes, hintIndex),
         selectedIndex: hintIndex,
+        errorFeedback: null,
         hintsUsed: state.hintsUsed + 1,
         isComplete: isSolved(nextBoard, state.solution),
       };
     }),
 
-  resetGame: () => set((state) => createGameState(state.currentPuzzle, state.selectedDifficulty)),
+  resetGame: () =>
+    set((state) =>
+      createGameState(state.currentPuzzle, state.selectedDifficulty, state.hasGeneratedInitialPuzzle),
+    ),
 
   tick: () =>
     set((state) => ({

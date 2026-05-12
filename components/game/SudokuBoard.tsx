@@ -14,6 +14,7 @@ export function SudokuBoard() {
     notes,
     givenCells,
     selectedIndex,
+    errorFeedback,
     isComplete,
     selectCell,
     placeNumber,
@@ -72,6 +73,7 @@ export function SudokuBoard() {
         return (
           <SudokuCell
             index={index}
+            errorFeedbackToken={errorFeedback?.index === index ? errorFeedback.token : 0}
             isComplete={isComplete}
             isConflict={conflicts.has(index)}
             isGiven={givenCells[index]}
