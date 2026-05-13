@@ -2,6 +2,14 @@
 
 A premium Sudoku-based cognitive training app for focus, clarity, and daily mental sharpness.
 
+## Live Demo
+
+https://mindoku-uq1l.vercel.app
+
+## GitHub Repository
+
+https://github.com/Mustique23/mindoku
+
 ## Product Overview
 
 Mindoku is not a Sudoku clone. It uses Sudoku as the familiar surface for a calmer, more intentional training ritual: one that helps users replace restless scrolling with a short daily workout for attention, reasoning, and mental sharpness.
