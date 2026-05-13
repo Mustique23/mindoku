@@ -22,6 +22,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+import { MindokuAtmosphere } from "@/components/atmosphere/MindokuAtmosphere";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -39,6 +40,7 @@ import {
   type OnboardingAnswers,
   type TrainingGoal,
 } from "@/lib/onboarding/personalization";
+import { cardReveal, pageReveal } from "@/lib/motion/presets";
 import { createSupabaseBrowserClient, getSupabaseSetupMessage } from "@/lib/supabase/client";
 import { isCompleteProfile, type MindokuProfile } from "@/lib/supabase/profile";
 import { cn } from "@/lib/utils";
@@ -192,9 +194,12 @@ export function OnboardingExperience() {
 
   if (!supabase) {
     return (
-      <PageShell className="max-w-5xl pt-10">
-        <OnboardingHero title="Personalization is almost ready." />
-        <StatusMessage>{getSupabaseSetupMessage()}</StatusMessage>
+      <PageShell className="relative isolate max-w-5xl overflow-hidden pt-10">
+        <MindokuAtmosphere mode="profile" />
+        <motion.div animate="visible" className="relative z-10" initial="hidden" variants={pageReveal}>
+          <OnboardingHero title="Personalization is almost ready." />
+          <StatusMessage>{getSupabaseSetupMessage()}</StatusMessage>
+        </motion.div>
       </PageShell>
     );
   }
@@ -214,40 +219,52 @@ export function OnboardingExperience() {
 
   if (!session) {
     return (
-      <PageShell className="max-w-5xl pt-10">
-        <OnboardingHero title="Sign in to personalize your clarity plan." />
-        <div className="mt-6">
-          <Button asChild>
-            <Link href="/profile">Create training identity</Link>
-          </Button>
-        </div>
-        {message && <StatusMessage>{message}</StatusMessage>}
+      <PageShell className="relative isolate max-w-5xl overflow-hidden pt-10">
+        <MindokuAtmosphere mode="profile" />
+        <motion.div animate="visible" className="relative z-10" initial="hidden" variants={pageReveal}>
+          <OnboardingHero title="Sign in to personalize your clarity plan." />
+          <div className="mt-6">
+            <Button asChild>
+              <Link href="/profile">Create training identity</Link>
+            </Button>
+          </div>
+          {message && <StatusMessage>{message}</StatusMessage>}
+        </motion.div>
       </PageShell>
     );
   }
 
   if (!isCompleteProfile(profile)) {
     return (
-      <PageShell className="max-w-5xl pt-10">
-        <OnboardingHero title="Finish your training identity first." />
-        <p className="mt-4 max-w-2xl text-sm leading-6 text-muted-foreground">
-          Mindoku needs your username and city before it can attach a personal plan to your
-          profile.
-        </p>
-        <div className="mt-6">
-          <Button asChild>
-            <Link href="/profile">Complete profile setup</Link>
-          </Button>
-        </div>
-        {message && <StatusMessage>{message}</StatusMessage>}
+      <PageShell className="relative isolate max-w-5xl overflow-hidden pt-10">
+        <MindokuAtmosphere mode="profile" />
+        <motion.div animate="visible" className="relative z-10" initial="hidden" variants={pageReveal}>
+          <OnboardingHero title="Finish your training identity first." />
+          <p className="mt-4 max-w-2xl text-sm leading-6 text-muted-foreground">
+            Mindoku needs your username and city before it can attach a personal plan to your
+            profile.
+          </p>
+          <div className="mt-6">
+            <Button asChild>
+              <Link href="/profile">Complete profile setup</Link>
+            </Button>
+          </div>
+          {message && <StatusMessage>{message}</StatusMessage>}
+        </motion.div>
       </PageShell>
     );
   }
 
   return (
-    <PageShell className="max-w-6xl pb-24 pt-8">
-      <section className="grid gap-8 lg:grid-cols-[380px_minmax(0,1fr)] lg:items-start">
-        <div className="lg:sticky lg:top-24">
+    <PageShell className="relative isolate max-w-6xl overflow-hidden pb-24 pt-8">
+      <MindokuAtmosphere mode="profile" />
+      <motion.section
+        animate="visible"
+        className="relative z-10 grid gap-8 lg:grid-cols-[380px_minmax(0,1fr)] lg:items-start"
+        initial="hidden"
+        variants={pageReveal}
+      >
+        <motion.div className="lg:sticky lg:top-24" variants={cardReveal}>
           <Badge>Clarity onboarding</Badge>
           <h1 className="mt-5 font-display text-4xl font-semibold tracking-normal sm:text-5xl">
             Build your daily focus ritual.
@@ -274,8 +291,9 @@ export function OnboardingExperience() {
               value={step === 3 ? recommendation.planName : "Generating..."}
             />
           </div>
-        </div>
+        </motion.div>
 
+        <motion.div variants={cardReveal}>
         <Card className="overflow-hidden border-primary/25 bg-card/90 shadow-[0_0_80px_rgb(129_140_248_/_0.10)]">
           <CardContent className="p-0">
             <div className="border-b border-border/70 bg-secondary/25 p-5">
@@ -369,7 +387,8 @@ export function OnboardingExperience() {
             </div>
           </CardContent>
         </Card>
-      </section>
+        </motion.div>
+      </motion.section>
     </PageShell>
   );
 }

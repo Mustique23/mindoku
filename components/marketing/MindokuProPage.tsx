@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { motion } from "framer-motion";
 import {
   ArrowRight,
   BarChart3,
@@ -22,11 +23,13 @@ import {
   Zap,
 } from "lucide-react";
 
+import { MindokuAtmosphere } from "@/components/atmosphere/MindokuAtmosphere";
 import { UpgradeModal } from "@/components/marketing/UpgradeModal";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { PageShell } from "@/components/ui/shell";
+import { cardReveal, pageReveal } from "@/lib/motion/presets";
 import { cn } from "@/lib/utils";
 
 const freeFeatures = [
@@ -64,8 +67,13 @@ export function MindokuProPage() {
   const [isUpgradeOpen, setIsUpgradeOpen] = useState(false);
 
   return (
-    <PageShell className="max-w-7xl pb-24 pt-8">
-      <section className="grid gap-8 py-8 lg:grid-cols-[minmax(0,1fr)_420px] lg:items-center lg:py-14">
+    <PageShell className="relative isolate max-w-7xl overflow-hidden pb-24 pt-8">
+      <MindokuAtmosphere mode="premium" />
+      <motion.div animate="visible" className="relative z-10" initial="hidden" variants={pageReveal}>
+      <motion.section
+        className="grid gap-8 py-8 lg:grid-cols-[minmax(0,1fr)_420px] lg:items-center lg:py-14"
+        variants={cardReveal}
+      >
         <div>
           <Badge>Mindoku Pro</Badge>
           <h1 className="mt-5 max-w-4xl font-display text-4xl font-semibold tracking-normal sm:text-6xl lg:text-7xl">
@@ -96,9 +104,9 @@ export function MindokuProPage() {
         </div>
 
         <HeroSystemCard onUpgrade={() => setIsUpgradeOpen(true)} />
-      </section>
+      </motion.section>
 
-      <section className="grid gap-4 py-8 lg:grid-cols-[0.82fr_1.18fr] lg:items-stretch">
+      <motion.section className="grid gap-4 py-8 lg:grid-cols-[0.82fr_1.18fr] lg:items-stretch" variants={cardReveal}>
         <PlanColumn
           description="Free gives you the daily ritual and the first read on your sharpness."
           features={freeFeatures}
@@ -114,9 +122,9 @@ export function MindokuProPage() {
           tone="pro"
           onUpgrade={() => setIsUpgradeOpen(true)}
         />
-      </section>
+      </motion.section>
 
-      <section className="grid gap-4 py-8 lg:grid-cols-[360px_minmax(0,1fr)] lg:items-start">
+      <motion.section className="grid gap-4 py-8 lg:grid-cols-[360px_minmax(0,1fr)] lg:items-start" variants={cardReveal}>
         <div>
           <Badge variant="secondary">Personalization preview</Badge>
           <h2 className="mt-4 font-display text-3xl font-semibold tracking-normal sm:text-4xl">
@@ -154,9 +162,9 @@ export function MindokuProPage() {
             title="Your recommended plan"
           />
         </div>
-      </section>
+      </motion.section>
 
-      <section className="grid gap-4 py-8 lg:grid-cols-[minmax(0,1fr)_420px] lg:items-stretch">
+      <motion.section className="grid gap-4 py-8 lg:grid-cols-[minmax(0,1fr)_420px] lg:items-stretch" variants={cardReveal}>
         <WeeklyReportMock />
         <div className="grid gap-4">
           <PremiumTeaser
@@ -175,9 +183,9 @@ export function MindokuProPage() {
             text="More demanding training blocks for players who want pressure, discipline, and a sharper clarity record."
           />
         </div>
-      </section>
+      </motion.section>
 
-      <section className="py-8">
+      <motion.section className="py-8" variants={cardReveal}>
         <div className="overflow-hidden rounded-lg border border-primary/25 bg-card shadow-[0_0_90px_rgb(129_140_248_/_0.12)]">
           <div className="grid gap-6 border-b border-border/70 bg-secondary/25 p-6 sm:p-8 lg:grid-cols-[1fr_300px] lg:items-center">
             <div>
@@ -202,7 +210,8 @@ export function MindokuProPage() {
             </div>
           </div>
         </div>
-      </section>
+      </motion.section>
+      </motion.div>
 
       <UpgradeModal
         isOpen={isUpgradeOpen}

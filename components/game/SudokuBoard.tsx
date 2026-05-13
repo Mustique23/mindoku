@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo } from "react";
+import { motion, useReducedMotion } from "framer-motion";
 
 import { SudokuCell } from "@/components/game/SudokuCell";
 import type { CoachExplanation } from "@/lib/sudoku/coach";
@@ -12,9 +13,11 @@ import { useGameStore } from "@/store/gameStore";
 export function SudokuBoard({
   className,
   coachExplanation,
+  tone = "focus",
 }: {
   className?: string;
   coachExplanation?: CoachExplanation | null;
+  tone?: "daily" | "focus";
 }) {
   const {
     board,
@@ -28,6 +31,7 @@ export function SudokuBoard({
     placeNumber,
     clearCell,
   } = useGameStore();
+  const reduceMotion = useReducedMotion();
 
   const conflicts = useMemo(() => getConflictingIndexes(board), [board]);
   const selectedValue = selectedIndex === null ? null : board[selectedIndex];
@@ -65,13 +69,40 @@ export function SudokuBoard({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [clearCell, placeNumber]);
 
+  const shouldBreathe = tone === "focus" && selectedIndex !== null && !isComplete && !reduceMotion;
+  const shouldReward = tone === "daily" && isComplete && !reduceMotion;
+
   return (
-    <div
+    <motion.div
+      animate={
+        shouldBreathe
+          ? {
+              boxShadow: [
+                "0 0 0 1px rgb(129 140 248 / 0.16), 0 24px 80px rgb(15 23 42 / 0.44)",
+                "0 0 0 1px rgb(129 140 248 / 0.25), 0 24px 92px rgb(99 102 241 / 0.16)",
+                "0 0 0 1px rgb(129 140 248 / 0.16), 0 24px 80px rgb(15 23 42 / 0.44)",
+              ],
+            }
+          : shouldReward
+            ? {
+                boxShadow: [
+                  "0 0 0 1px rgb(34 197 94 / 0.18), 0 24px 80px rgb(15 23 42 / 0.44)",
+                  "0 0 0 1px rgb(34 197 94 / 0.34), 0 28px 96px rgb(34 197 94 / 0.15)",
+                  "0 0 0 1px rgb(34 197 94 / 0.18), 0 24px 80px rgb(15 23 42 / 0.44)",
+                ],
+              }
+            : undefined
+      }
       className={cn(
-        "grid aspect-square w-full max-w-[min(92vw,620px)] grid-cols-9 overflow-hidden rounded-lg border border-primary/35 bg-card shadow-glow",
+        "grid aspect-square w-full max-w-[min(92vw,620px)] grid-cols-9 overflow-hidden rounded-lg border border-primary/35 bg-card shadow-glow transition-shadow",
         isComplete && "border-success/50",
         className,
       )}
+      transition={{
+        duration: tone === "daily" ? 1.4 : 3.8,
+        ease: "easeInOut",
+        repeat: shouldBreathe || shouldReward ? Infinity : 0,
+      }}
     >
       {board.map((value, index) => {
         const row = getRow(index);
@@ -116,6 +147,6 @@ export function SudokuBoard({
           />
         );
       })}
-    </div>
+    </motion.div>
   );
 }

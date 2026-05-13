@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type ComponentType } from "react";
-import { motion, type Variants } from "framer-motion";
+import { useEffect, useRef, useState, type ComponentType, type CSSProperties } from "react";
+import { motion, useReducedMotion, type Variants } from "framer-motion";
 import {
   ArrowRight,
   Brain,
@@ -83,6 +83,19 @@ const metricItem: Variants = {
   },
 };
 
+const modalViewportStyle = {
+  "--result-modal-padding-top": "max(clamp(1rem, 2.5vh, 1.5rem), env(safe-area-inset-top))",
+  "--result-modal-padding-bottom":
+    "max(clamp(1rem, 2.5vh, 1.5rem), env(safe-area-inset-bottom))",
+  paddingTop: "var(--result-modal-padding-top)",
+  paddingBottom: "var(--result-modal-padding-bottom)",
+} as CSSProperties;
+
+const modalContentStyle = {
+  maxHeight:
+    "calc(100dvh - var(--result-modal-padding-top) - var(--result-modal-padding-bottom))",
+} as CSSProperties;
+
 export function GameResultModal({
   isOpen,
   title,
@@ -110,14 +123,40 @@ export function GameResultModal({
   } | null>(null);
   const [isUpgradeOpen, setIsUpgradeOpen] = useState(false);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const reduceMotion = useReducedMotion();
 
   useEffect(() => {
     if (!isOpen) {
       return;
     }
 
-    scrollContainerRef.current?.scrollTo({ top: 0 });
+    if (scrollContainerRef.current) {
+      scrollContainerRef.current.scrollTop = 0;
+    }
+    const frameId = window.requestAnimationFrame(() => {
+      if (scrollContainerRef.current) {
+        scrollContainerRef.current.scrollTop = 0;
+      }
+    });
+
+    return () => window.cancelAnimationFrame(frameId);
   }, [activeMistakeExplanation, isOpen, isReviewingMistakes, mode]);
+
+  useEffect(() => {
+    if (!isOpen) {
+      return;
+    }
+
+    const previousBodyOverflow = document.body.style.overflow;
+    const previousHtmlOverflow = document.documentElement.style.overflow;
+    document.body.style.overflow = "hidden";
+    document.documentElement.style.overflow = "hidden";
+
+    return () => {
+      document.body.style.overflow = previousBodyOverflow;
+      document.documentElement.style.overflow = previousHtmlOverflow;
+    };
+  }, [isOpen]);
 
   if (!isOpen) {
     return null;
@@ -173,20 +212,28 @@ export function GameResultModal({
       animate={{ opacity: 1 }}
       aria-label="Puzzle completion result"
       aria-modal="true"
-      className="fixed inset-0 z-[900] flex items-start justify-center overflow-hidden bg-background/84 px-3 py-4 backdrop-blur-xl sm:px-6 sm:py-6"
+      className="fixed inset-0 z-[900] grid place-items-center overflow-hidden overscroll-contain bg-background/84 px-3 backdrop-blur-xl sm:px-6"
       initial={{ opacity: 0 }}
       role="dialog"
+      style={modalViewportStyle}
       transition={{ duration: 0.22, ease: "easeOut" }}
     >
       <motion.div
         animate={{ opacity: 1, scale: 1, y: 0 }}
-        className="relative z-[901] flex max-h-[calc(100dvh-2rem)] w-full max-w-4xl flex-col overflow-hidden rounded-lg border border-primary/25 bg-card shadow-[0_0_80px_rgb(129_140_248_/_0.16)] sm:max-h-[calc(100dvh-3rem)]"
-        initial={{ opacity: 0, scale: 0.975, y: 18 }}
+        className={cn(
+          "relative z-[901] flex w-full max-w-4xl flex-col overflow-hidden rounded-lg border border-primary/25 bg-card shadow-[0_0_80px_rgb(129_140_248_/_0.16)]",
+          mode === "daily" && "border-success/25 shadow-[0_0_90px_rgb(34_197_94_/_0.13)]",
+        )}
+        initial={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.975 }}
+        style={modalContentStyle}
         transition={{ duration: 0.34, ease: [0.16, 1, 0.3, 1] }}
       >
         <motion.div
-          animate={{ opacity: [0.35, 0.62, 0.35] }}
-          className="pointer-events-none absolute inset-x-10 top-0 h-px bg-primary/70"
+          animate={reduceMotion ? undefined : { opacity: [0.35, 0.62, 0.35] }}
+          className={cn(
+            "pointer-events-none absolute inset-x-10 top-0 h-px",
+            mode === "daily" ? "bg-success/70" : "bg-primary/70",
+          )}
           transition={{ duration: 2.8, repeat: Infinity, ease: "easeInOut" }}
         />
 
@@ -236,7 +283,11 @@ export function GameResultModal({
 
             <motion.div
               animate={{ opacity: 1, scale: 1 }}
-              className="grid min-h-52 place-items-center rounded-lg border border-primary/25 bg-primary/10 p-5 text-center shadow-[inset_0_0_36px_rgb(129_140_248_/_0.08)] sm:min-h-56"
+              className={cn(
+                "grid min-h-52 place-items-center rounded-lg border border-primary/25 bg-primary/10 p-5 text-center shadow-[inset_0_0_36px_rgb(129_140_248_/_0.08)] sm:min-h-56",
+                mode === "daily" &&
+                  "border-success/25 bg-success/10 shadow-[inset_0_0_40px_rgb(34_197_94_/_0.10)]",
+              )}
               initial={{ opacity: 0, scale: 0.94 }}
               transition={{ delay: 0.18, duration: 0.32, ease: "easeOut" }}
             >
@@ -655,8 +706,13 @@ function ExplanationMetric({ label, value }: { label: string; value: string }) {
 
 function CountUpScore({ value }: { value: number }) {
   const [displayValue, setDisplayValue] = useState(0);
+  const reduceMotion = useReducedMotion();
 
   useEffect(() => {
+    if (reduceMotion) {
+      return;
+    }
+
     let frameId = 0;
     const startedAt = performance.now();
     const duration = 900;
@@ -674,9 +730,9 @@ function CountUpScore({ value }: { value: number }) {
     frameId = requestAnimationFrame(tick);
 
     return () => cancelAnimationFrame(frameId);
-  }, [value]);
+  }, [reduceMotion, value]);
 
-  return <>{displayValue}</>;
+  return <>{reduceMotion ? value : displayValue}</>;
 }
 
 function ResultMetric({

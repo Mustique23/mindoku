@@ -1,6 +1,6 @@
 "use client";
 
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 
 import { sudokuValues } from "@/lib/sudoku/candidates";
 import type { SudokuCellValue, SudokuValue } from "@/lib/sudoku/puzzles";
@@ -43,6 +43,7 @@ export function SudokuCell({
   isComplete,
   onSelect,
 }: SudokuCellProps) {
+  const reduceMotion = useReducedMotion();
   const row = Math.floor(index / 9);
   const column = index % 9;
   const restingScale = isSelected ? 1.035 : 1;
@@ -52,14 +53,14 @@ export function SudokuCell({
     <motion.button
       animate={{
         scale:
-          isCompletionPulse && completionPulseToken > 0
+          !reduceMotion && isCompletionPulse && completionPulseToken > 0
             ? [restingScale, pulseScale, restingScale]
             : restingScale,
-        x: errorFeedbackToken || isConflict ? [0, -2, 2, -1, 0] : 0,
+        x: !reduceMotion && (errorFeedbackToken || isConflict) ? [0, -2, 2, -1, 0] : 0,
       }}
       aria-label={`Sudoku cell row ${row + 1} column ${column + 1}`}
       className={cn(
-        "relative grid aspect-square min-h-0 overflow-hidden place-items-center border-border/70 bg-background/55 text-center transition-colors focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        "relative grid aspect-square min-h-0 overflow-hidden place-items-center border-border/70 bg-background/55 text-center transition-[background-color,box-shadow,border-color,color] focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         column !== 8 && "border-r",
         row !== 8 && "border-b",
         column === 2 || column === 5 ? "border-r-primary/45" : "",
@@ -74,11 +75,11 @@ export function SudokuCell({
         isComplete && value && "bg-success/10",
       )}
       onClick={() => onSelect(index)}
-      transition={{ duration: 0.16, ease: "easeOut" }}
+      transition={{ duration: reduceMotion ? 0 : 0.16, ease: "easeOut" }}
       type="button"
-      whileTap={{ scale: 0.97 }}
+      whileTap={reduceMotion ? undefined : { scale: 0.97 }}
     >
-      {isCompletionPulse && completionPulseToken > 0 && (
+      {!reduceMotion && isCompletionPulse && completionPulseToken > 0 && (
         <motion.span
           animate={{
             opacity: [0, 0.88, 0],
@@ -87,19 +88,19 @@ export function SudokuCell({
           className="pointer-events-none absolute inset-y-0 left-0 z-10 w-3/4 bg-gradient-to-r from-transparent via-primary/50 to-transparent"
           initial={{ opacity: 0, x: "-115%" }}
           key={`unit-${completionPulseToken}`}
-          transition={{ duration: 0.78, ease: [0.16, 1, 0.3, 1] }}
+          transition={{ duration: 0.92, ease: [0.16, 1, 0.3, 1] }}
         />
       )}
-      {isCompletionPulse && completionPulseToken > 0 && (
+      {!reduceMotion && isCompletionPulse && completionPulseToken > 0 && (
         <motion.span
           animate={{ opacity: [0, 0.72, 0] }}
           className="pointer-events-none absolute inset-0 z-[9] bg-success/20"
           initial={{ opacity: 0 }}
           key={`glow-${completionPulseToken}`}
-          transition={{ duration: 0.86, ease: "easeOut" }}
+          transition={{ duration: 1, ease: "easeOut" }}
         />
       )}
-      {isCompletionPulse && completionPulseToken > 0 && (
+      {!reduceMotion && isCompletionPulse && completionPulseToken > 0 && (
         <motion.span
           animate={{
             borderColor: [
@@ -116,10 +117,10 @@ export function SudokuCell({
           className="pointer-events-none absolute inset-0 z-[11] border border-transparent"
           initial={{ borderColor: "rgb(129 140 248 / 0)" }}
           key={`ring-${completionPulseToken}`}
-          transition={{ duration: 0.84, ease: [0.16, 1, 0.3, 1] }}
+          transition={{ duration: 1.02, ease: [0.16, 1, 0.3, 1] }}
         />
       )}
-      {errorFeedbackToken > 0 && (
+      {!reduceMotion && errorFeedbackToken > 0 && (
         <motion.span
           animate={{ opacity: 0 }}
           className="pointer-events-none absolute inset-0 bg-destructive/20"

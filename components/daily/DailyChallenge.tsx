@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import {
   Brain,
   CalendarCheck,
@@ -14,6 +14,7 @@ import {
   TriangleAlert,
 } from "lucide-react";
 
+import { MindokuAtmosphere } from "@/components/atmosphere/MindokuAtmosphere";
 import { GameControls } from "@/components/game/GameControls";
 import { GameAssistantPanel } from "@/components/game/GameAssistantPanel";
 import { GameCockpitLayout } from "@/components/game/GameCockpitLayout";
@@ -38,6 +39,7 @@ import {
   type DailyResultSaveStatus,
 } from "@/lib/leaderboard/dailyResults";
 import { calculateBrainScore } from "@/lib/scoring/brainScore";
+import { cardReveal, pageReveal } from "@/lib/motion/presets";
 import { getBrainSharpnessResultCopy } from "@/lib/scoring/resultCopy";
 import {
   getFocusInsight,
@@ -242,40 +244,49 @@ export function DailyChallenge() {
   }
 
   return (
-    <PageShell className="max-w-7xl pb-24 pt-3 lg:pb-4 lg:pt-4">
+    <PageShell className="relative isolate max-w-7xl overflow-hidden pb-24 pt-3 lg:pb-4 lg:pt-4">
+      <MindokuAtmosphere mode="energetic" />
+      <motion.div animate="visible" className="relative z-10" initial="hidden" variants={pageReveal}>
       <GameCockpitLayout
         assistantRail={
-          <GameAssistantPanel
-            coachExplanation={coachExplanation}
-            difficultyControl={<DailyDifficultyControl difficulty={dailyPuzzle.difficulty} />}
-            hasSelectedCell={selectedIndex !== null}
-            isComplete={isComplete}
-            lensCandidates={selectedCandidates}
-            lensMessage={
-              selectedCellValue
-                ? `This cell is already filled with ${selectedCellValue}. Clear it to review candidates.`
-                : "Select an empty cell to inspect possible candidates."
-            }
-            onExplain={() =>
-              setCoachState({
-                boardKey,
-                explanation: explainSelectedCell(board, solution, selectedIndex),
-                puzzleId: currentPuzzle.id,
-              })
-            }
-            onUseHint={useHint}
-            sessionControls={<GameControls showNewPuzzle={false} />}
-            statusLabel={getDifficultyLabel(dailyPuzzle.difficulty)}
-            title="Daily ritual"
-          />
+          <motion.div variants={cardReveal}>
+            <GameAssistantPanel
+              coachExplanation={coachExplanation}
+              difficultyControl={<DailyDifficultyControl difficulty={dailyPuzzle.difficulty} />}
+              hasSelectedCell={selectedIndex !== null}
+              isComplete={isComplete}
+              lensCandidates={selectedCandidates}
+              lensMessage={
+                selectedCellValue
+                  ? `This cell is already filled with ${selectedCellValue}. Clear it to review candidates.`
+                  : "Select an empty cell to inspect possible candidates."
+              }
+              onExplain={() =>
+                setCoachState({
+                  boardKey,
+                  explanation: explainSelectedCell(board, solution, selectedIndex),
+                  puzzleId: currentPuzzle.id,
+                })
+              }
+              onUseHint={useHint}
+              sessionControls={<GameControls showNewPuzzle={false} />}
+              statusLabel={getDifficultyLabel(dailyPuzzle.difficulty)}
+              title="Daily ritual"
+            />
+          </motion.div>
         }
         boardPane={
-          <>
+          <motion.div variants={cardReveal}>
             <div className="mb-3">
-              <div className="flex flex-wrap gap-2">
+              <motion.div
+                animate={{ opacity: 1, y: 0 }}
+                className="flex flex-wrap gap-2"
+                initial={{ opacity: 0, y: 6 }}
+                transition={{ duration: 0.26, ease: "easeOut" }}
+              >
                 <Badge>Today&apos;s Brain Challenge</Badge>
                 <Badge variant="secondary">{displayDate}</Badge>
-              </div>
+              </motion.div>
               <h1 className="mt-2 font-display text-2xl font-semibold tracking-normal sm:text-3xl">
                 Measure your Brain Sharpness
               </h1>
@@ -298,15 +309,17 @@ export function DailyChallenge() {
             <SudokuBoard
               className="lg:max-w-[min(560px,calc(100vh-12.5rem))] xl:max-w-[min(580px,calc(100vh-12.5rem))]"
               coachExplanation={coachExplanation}
+              tone="daily"
             />
 
             <div className="mt-3 lg:hidden">
               <NumberPad />
             </div>
-          </>
+          </motion.div>
         }
         desktopKeypad={<NumberPad orientation="keypad" />}
       />
+      </motion.div>
 
       <GameResultModal
         difficulty={dailyPuzzle.difficulty}
@@ -370,15 +383,26 @@ function CompletedDailySummary({
     trainingGoal: personalization?.trainingGoal,
   });
   const saveCopy = getProgressionSaveCopy(sessionSaveStatus?.status ?? leaderboardStatus?.status);
+  const reduceMotion = useReducedMotion();
 
   return (
-    <PageShell className="max-w-5xl pt-8">
+    <PageShell className="relative isolate max-w-5xl overflow-hidden pt-8">
+      <MindokuAtmosphere mode="energetic" />
       <motion.section
         animate={{ opacity: 1, y: 0 }}
-        className="overflow-hidden rounded-lg border border-success/25 bg-card/85 shadow-[0_0_80px_rgb(34_197_94_/_0.12)]"
+        className="relative z-10 overflow-hidden rounded-lg border border-success/25 bg-card/85 shadow-[0_0_80px_rgb(34_197_94_/_0.12)]"
         initial={{ opacity: 0, y: 12 }}
         transition={{ duration: 0.24, ease: "easeOut" }}
       >
+        <motion.div
+          animate={
+            reduceMotion
+              ? undefined
+              : { opacity: [0.28, 0.62, 0.28], x: ["-16%", "16%", "-16%"] }
+          }
+          className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-success/60 to-transparent"
+          transition={{ duration: 5.5, ease: "easeInOut", repeat: Infinity }}
+        />
         <div className="grid gap-7 border-b border-border/70 bg-secondary/30 p-6 sm:p-8 lg:grid-cols-[minmax(0,1fr)_280px] lg:gap-9">
           <div>
             <Badge variant="success">You trained your focus today</Badge>

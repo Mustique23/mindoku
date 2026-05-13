@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { Gauge, History, Medal, Timer, TriangleAlert } from "lucide-react";
 
+import { MindokuAtmosphere } from "@/components/atmosphere/MindokuAtmosphere";
 import { GameControls } from "@/components/game/GameControls";
 import { GameAssistantPanel } from "@/components/game/GameAssistantPanel";
 import { GameCockpitLayout } from "@/components/game/GameCockpitLayout";
@@ -28,6 +29,7 @@ import {
   type SudokuDifficulty,
 } from "@/lib/sudoku/puzzles";
 import { getDailyStreak } from "@/lib/daily/progress";
+import { cardReveal, pageReveal } from "@/lib/motion/presets";
 import { calculateBrainScore } from "@/lib/scoring/brainScore";
 import {
   saveGameSessionToSupabase,
@@ -236,8 +238,9 @@ export function PlayGame() {
 
   if (!hasResolvedInitialProgress && !hasGeneratedInitialPuzzle) {
     return (
-      <PageShell className="max-w-5xl pt-10">
-        <div className="grid min-h-[50vh] place-items-center">
+      <PageShell className="relative isolate max-w-5xl overflow-hidden pt-10">
+        <MindokuAtmosphere mode="calm" />
+        <div className="relative z-10 grid min-h-[50vh] place-items-center">
           <div className="flex items-center gap-3 text-sm text-muted-foreground">
             <History className="h-4 w-4 text-primary" />
             Checking your saved Focus session...
@@ -249,125 +252,134 @@ export function PlayGame() {
 
   if (savedProgressToResume) {
     return (
-      <PageShell className="max-w-5xl pt-10">
-        <ResumeSavedSessionCard
-          progress={savedProgressToResume}
-          onResume={handleResumeSavedProgress}
-          onStartNew={handleNewPuzzle}
-        />
+      <PageShell className="relative isolate max-w-5xl overflow-hidden pt-10">
+        <MindokuAtmosphere mode="calm" />
+        <motion.div animate="visible" className="relative z-10" initial="hidden" variants={pageReveal}>
+          <ResumeSavedSessionCard
+            progress={savedProgressToResume}
+            onResume={handleResumeSavedProgress}
+            onStartNew={handleNewPuzzle}
+          />
+        </motion.div>
       </PageShell>
     );
   }
 
   return (
-    <PageShell className="max-w-7xl pb-24 pt-3 lg:pb-4 lg:pt-4">
-      <GameCockpitLayout
-        assistantRail={
-          <GameAssistantPanel
-            coachExplanation={coachExplanation}
-            difficultyControl={
-              <DifficultySelector
-                selectedDifficulty={selectedDifficulty}
-                setDifficulty={setDifficulty}
+    <PageShell className="relative isolate max-w-7xl overflow-hidden pb-24 pt-3 lg:pb-4 lg:pt-4">
+      <MindokuAtmosphere mode="calm" />
+      <motion.div animate="visible" className="relative z-10" initial="hidden" variants={pageReveal}>
+        <GameCockpitLayout
+          assistantRail={
+            <motion.div variants={cardReveal}>
+              <GameAssistantPanel
+                coachExplanation={coachExplanation}
+                difficultyControl={
+                  <DifficultySelector
+                    selectedDifficulty={selectedDifficulty}
+                    setDifficulty={setDifficulty}
+                  />
+                }
+                hasSelectedCell={selectedIndex !== null}
+                isComplete={isComplete}
+                lensCandidates={selectedCandidates}
+                lensMessage={
+                  selectedCellValue
+                    ? `This cell is already filled with ${selectedCellValue}. Clear it to review candidates.`
+                    : "Select an empty cell to inspect possible candidates."
+                }
+                onExplain={() =>
+                  setCoachState({
+                    boardKey,
+                    explanation: explainSelectedCell(board, solution, selectedIndex),
+                    puzzleId: currentPuzzle.id,
+                  })
+                }
+                onUseHint={useHint}
+                sessionControls={<GameControls onNewPuzzle={handleNewPuzzle} onResetGame={handleResetGame} />}
+                statusLabel={isComplete ? "Complete" : "Active"}
+                title={currentPuzzle.title}
               />
-            }
-            hasSelectedCell={selectedIndex !== null}
-            isComplete={isComplete}
-            lensCandidates={selectedCandidates}
-            lensMessage={
-              selectedCellValue
-                ? `This cell is already filled with ${selectedCellValue}. Clear it to review candidates.`
-                : "Select an empty cell to inspect possible candidates."
-            }
-            onExplain={() =>
-              setCoachState({
-                boardKey,
-                explanation: explainSelectedCell(board, solution, selectedIndex),
-                puzzleId: currentPuzzle.id,
-              })
-            }
-            onUseHint={useHint}
-            sessionControls={<GameControls onNewPuzzle={handleNewPuzzle} onResetGame={handleResetGame} />}
-            statusLabel={isComplete ? "Complete" : "Active"}
-            title={currentPuzzle.title}
-          />
-        }
-        boardPane={
-          <>
-            <div className="mb-3">
-              <Badge variant={isComplete ? "success" : "default"}>
-                {getDifficultyLabel(currentPuzzle.difficulty)} training
-              </Badge>
-              <h1 className="mt-2 font-display text-2xl font-semibold tracking-normal sm:text-3xl">
-                Focus Mode
-              </h1>
-              <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">
-                A calm Sudoku workout for concentration, pattern recognition, and sharper decisions.
-              </p>
-            </div>
-
-            <div className="mb-2">
-              <GameStatusBar
-                items={[
-                  { icon: Timer, label: "Timer", value: <GameTimer /> },
-                  { icon: TriangleAlert, label: "Mistakes", value: mistakes.toString() },
-                  { icon: Gauge, label: "Brain", value: result.brainScore.toString() },
-                  { icon: Medal, label: "Progress", value: `${filledCells}/81` },
-                ]}
-              />
-            </div>
-
-            {restoredMessage && !isComplete && (
-              <div className="mb-3 flex flex-col gap-3 rounded-lg border border-primary/25 bg-primary/10 p-3 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex items-center gap-2">
-                  <History className="h-4 w-4 text-primary" />
-                  <span>{restoredMessage}</span>
-                </div>
-                <Button
-                  onClick={() => setRestoredMessage(null)}
-                  size="sm"
-                  type="button"
-                  variant="outline"
-                >
-                  Dismiss
-                </Button>
+            </motion.div>
+          }
+          boardPane={
+            <motion.div variants={cardReveal}>
+              <div className="mb-3">
+                <Badge variant={isComplete ? "success" : "default"}>
+                  {getDifficultyLabel(currentPuzzle.difficulty)} training
+                </Badge>
+                <h1 className="mt-2 font-display text-2xl font-semibold tracking-normal sm:text-3xl">
+                  Focus Mode
+                </h1>
+                <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">
+                  A calm Sudoku workout for concentration, pattern recognition, and sharper decisions.
+                </p>
               </div>
-            )}
 
-            <SudokuBoard
-              className="lg:max-w-[min(560px,calc(100vh-12.5rem))] xl:max-w-[min(580px,calc(100vh-12.5rem))]"
-              coachExplanation={coachExplanation}
-            />
+              <div className="mb-2">
+                <GameStatusBar
+                  items={[
+                    { icon: Timer, label: "Timer", value: <GameTimer /> },
+                    { icon: TriangleAlert, label: "Mistakes", value: mistakes.toString() },
+                    { icon: Gauge, label: "Brain", value: result.brainScore.toString() },
+                    { icon: Medal, label: "Progress", value: `${filledCells}/81` },
+                  ]}
+                />
+              </div>
 
-            <div className="mt-3 lg:hidden">
-              <NumberPad />
-            </div>
-          </>
-        }
-        completionPanel={
-          isComplete ? (
-            <motion.div
-              animate={{ opacity: 1, y: 0 }}
-              className="mt-4 rounded-lg border border-success/35 bg-success/10 p-5"
-              initial={{ opacity: 0, y: 12 }}
-              transition={{ duration: 0.25, ease: "easeOut" }}
-            >
-              <div className="flex items-center gap-3">
-                <div className="grid h-10 w-10 place-items-center rounded-md bg-success text-success-foreground">
-                  <Medal className="h-5 w-5" />
+              {restoredMessage && !isComplete && (
+                <div className="mb-3 flex flex-col gap-3 rounded-lg border border-primary/25 bg-primary/10 p-3 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex items-center gap-2">
+                    <History className="h-4 w-4 text-primary" />
+                    <span>{restoredMessage}</span>
+                  </div>
+                  <Button
+                    onClick={() => setRestoredMessage(null)}
+                    size="sm"
+                    type="button"
+                    variant="outline"
+                  >
+                    Dismiss
+                  </Button>
                 </div>
-                <div>
-                  <div className="font-display text-lg font-semibold">Workout complete</div>
-                  <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                    Brain Sharpness: {result.brainScore}. Your session is ready for review.
-                  </p>
-                </div>
+              )}
+
+              <SudokuBoard
+                className="lg:max-w-[min(560px,calc(100vh-12.5rem))] xl:max-w-[min(580px,calc(100vh-12.5rem))]"
+                coachExplanation={coachExplanation}
+                tone="focus"
+              />
+
+              <div className="mt-3 lg:hidden">
+                <NumberPad />
               </div>
             </motion.div>
-          ) : null
-        }
-        desktopKeypad={<NumberPad orientation="keypad" />}
-      />
+          }
+          completionPanel={
+            isComplete ? (
+              <motion.div
+                animate={{ opacity: 1, y: 0 }}
+                className="mt-4 rounded-lg border border-success/35 bg-success/10 p-5"
+                initial={{ opacity: 0, y: 12 }}
+                transition={{ duration: 0.25, ease: "easeOut" }}
+              >
+                <div className="flex items-center gap-3">
+                  <div className="grid h-10 w-10 place-items-center rounded-md bg-success text-success-foreground">
+                    <Medal className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <div className="font-display text-lg font-semibold">Workout complete</div>
+                    <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                      Brain Sharpness: {result.brainScore}. Your session is ready for review.
+                    </p>
+                  </div>
+                </div>
+              </motion.div>
+            ) : null
+          }
+          desktopKeypad={<NumberPad orientation="keypad" />}
+        />
+      </motion.div>
       <GameResultModal
         difficulty={currentPuzzle.difficulty}
         elapsedSeconds={elapsedSeconds}

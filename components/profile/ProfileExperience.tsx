@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Session } from "@supabase/supabase-js";
+import { motion } from "framer-motion";
 import {
   Activity,
   Brain,
@@ -23,6 +24,7 @@ import {
   TriangleAlert,
 } from "lucide-react";
 
+import { MindokuAtmosphere } from "@/components/atmosphere/MindokuAtmosphere";
 import { formatTime } from "@/components/game/GameTimer";
 import { UpgradeModal } from "@/components/marketing/UpgradeModal";
 import { CognitiveIdentityReport } from "@/components/profile/CognitiveIdentityReport";
@@ -34,6 +36,7 @@ import {
   getGameSessionsForUser,
   type GameSessionRow,
 } from "@/lib/supabase/gameSessions";
+import { cardReveal, pageReveal } from "@/lib/motion/presets";
 import { createSupabaseBrowserClient, getSupabaseSetupMessage } from "@/lib/supabase/client";
 import {
   cityOptions,
@@ -279,13 +282,16 @@ export function ProfileExperience() {
 
   if (!supabase) {
     return (
-      <PageShell>
-        <IdentityHero eyebrow="Supabase setup" title="Training identity is almost ready.">
-          <p className="max-w-2xl text-sm leading-6 text-muted-foreground">
-            {getSupabaseSetupMessage()} Play and Daily Challenge stay available while auth is
-            offline.
-          </p>
-        </IdentityHero>
+      <PageShell className="relative isolate overflow-hidden">
+        <MindokuAtmosphere mode="profile" />
+        <motion.div animate="visible" className="relative z-10" initial="hidden" variants={pageReveal}>
+          <IdentityHero eyebrow="Supabase setup" title="Training identity is almost ready.">
+            <p className="max-w-2xl text-sm leading-6 text-muted-foreground">
+              {getSupabaseSetupMessage()} Play and Daily Challenge stay available while auth is
+              offline.
+            </p>
+          </IdentityHero>
+        </motion.div>
       </PageShell>
     );
   }
@@ -305,8 +311,15 @@ export function ProfileExperience() {
 
   if (!session) {
     return (
-      <PageShell className="max-w-6xl pt-10">
-        <section className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-stretch">
+      <PageShell className="relative isolate max-w-6xl overflow-hidden pt-10">
+        <MindokuAtmosphere mode="profile" />
+        <motion.section
+          animate="visible"
+          className="relative z-10 grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-stretch"
+          initial="hidden"
+          variants={pageReveal}
+        >
+          <motion.div variants={cardReveal}>
           <IdentityHero eyebrow="Training identity" title="Create your training identity.">
             <p className="max-w-2xl text-base leading-7 text-muted-foreground">
               Choose your city leaderboard, keep your streak visible, and let every Daily Challenge
@@ -328,7 +341,9 @@ export function ProfileExperience() {
             </div>
             {message && <StatusMessage>{message}</StatusMessage>}
           </IdentityHero>
+          </motion.div>
 
+          <motion.div variants={cardReveal}>
           <Card className="overflow-hidden">
             <CardContent className="grid h-full content-between gap-8 p-6">
               <div>
@@ -355,15 +370,22 @@ export function ProfileExperience() {
               </div>
             </CardContent>
           </Card>
-        </section>
+          </motion.div>
+        </motion.section>
       </PageShell>
     );
   }
 
   if (!profile) {
     return (
-      <PageShell className="max-w-5xl pt-10">
-        <section className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start">
+      <PageShell className="relative isolate max-w-5xl overflow-hidden pt-10">
+        <MindokuAtmosphere mode="profile" />
+        <motion.section
+          animate="visible"
+          className="relative z-10 grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start"
+          initial="hidden"
+          variants={pageReveal}
+        >
           <IdentityHero eyebrow="Profile setup" title="Your clarity record starts here.">
             <p className="max-w-2xl text-base leading-7 text-muted-foreground">
               Create the identity that will follow your Brain Sharpness, streak, and city ranking.
@@ -377,7 +399,7 @@ export function ProfileExperience() {
             onChange={setFormValues}
             onSave={() => void saveProfile()}
           />
-        </section>
+        </motion.section>
       </PageShell>
     );
   }
@@ -385,8 +407,10 @@ export function ProfileExperience() {
   const trainingStats = getTrainingStats(gameSessions, profile.streak_days);
 
   return (
-    <PageShell className="max-w-7xl pt-8">
-      <section className="mb-6 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+    <PageShell className="relative isolate max-w-7xl overflow-hidden pt-8">
+      <MindokuAtmosphere mode="profile" />
+      <motion.div animate="visible" className="relative z-10" initial="hidden" variants={pageReveal}>
+      <motion.section className="mb-6 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between" variants={cardReveal}>
         <div>
           <Badge>Training Profile</Badge>
           <h1 className="mt-4 font-display text-3xl font-semibold tracking-normal sm:text-5xl">
@@ -401,16 +425,18 @@ export function ProfileExperience() {
           <LogOut className="h-4 w-4" />
           Log out
         </Button>
-      </section>
+      </motion.section>
 
-      <PersonalizationPanel profile={profile} />
-      <div className="mb-4">
+      <motion.div variants={cardReveal}>
+        <PersonalizationPanel profile={profile} />
+      </motion.div>
+      <motion.div className="mb-4" variants={cardReveal}>
         <CognitiveIdentityReport
           onUpgrade={() => setIsUpgradeOpen(true)}
           profile={profile}
           sessions={gameSessions}
         />
-      </div>
+      </motion.div>
 
       {isHistoryLoading ? (
         <div className="grid min-h-[34vh] place-items-center rounded-lg border border-border/70 bg-card/70">
@@ -422,7 +448,7 @@ export function ProfileExperience() {
       ) : gameSessions.length === 0 ? (
         <TrainingEmptyState city={profile.city} isPro={profile.is_pro} />
       ) : (
-        <section className="grid gap-4">
+        <motion.section className="grid gap-4" variants={cardReveal}>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <ProfileMetric icon={CalendarCheck} label="Games completed" value={trainingStats.gamesCompleted.toString()} />
             <ProfileMetric icon={Gauge} label="Best Brain Sharpness" value={trainingStats.bestBrainSharpness.toString()} />
@@ -507,11 +533,12 @@ export function ProfileExperience() {
             </CardContent>
           </Card>
 
-        </section>
+        </motion.section>
       )}
 
       {historyMessage && <StatusMessage>{historyMessage}</StatusMessage>}
       {message && <StatusMessage>{message}</StatusMessage>}
+      </motion.div>
       <UpgradeModal
         isOpen={isUpgradeOpen}
         onClose={() => setIsUpgradeOpen(false)}
