@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type ComponentType } from "react";
+import { useEffect, useRef, useState, type ComponentType } from "react";
 import { motion, type Variants } from "framer-motion";
 import {
   ArrowRight,
@@ -26,10 +26,16 @@ import { UpgradeModal } from "@/components/marketing/UpgradeModal";
 import { Button } from "@/components/ui/button";
 import type { BrainScoreBreakdown } from "@/lib/scoring/brainScore";
 import { getBrainSharpnessResultCopy } from "@/lib/scoring/resultCopy";
+import {
+  getFocusInsight,
+  getProgressionSaveCopy,
+  getSessionPerformanceInsight,
+  getSessionTitle,
+} from "@/lib/scoring/sessionInsights";
 import type { CoachExplanation } from "@/lib/sudoku/coach";
 import { getDifficultyLabel, type SudokuDifficulty } from "@/lib/sudoku/puzzles";
 import { cn } from "@/lib/utils";
-import type { MistakeEvent } from "@/store/gameStore";
+import type { GameMode, MistakeEvent } from "@/store/gameStore";
 
 type GameResultModalProps = {
   isOpen: boolean;
@@ -39,10 +45,14 @@ type GameResultModalProps = {
   mistakes: number;
   hintsUsed: number;
   difficulty: SudokuDifficulty;
+  focusPlan?: string | null;
+  trainingGoal?: string | null;
+  mode?: GameMode;
   streak: number;
   result: BrainScoreBreakdown;
   mistakeEvents?: MistakeEvent[];
   sessionSaveMessage?: string | null;
+  sessionSaveStatus?: string | null;
   onExplainMistake?: (cellIndex: number) => CoachExplanation;
   onTryAnother: () => void;
   onTrainTomorrow?: () => void;
@@ -81,10 +91,14 @@ export function GameResultModal({
   mistakes,
   hintsUsed,
   difficulty,
+  focusPlan,
+  trainingGoal,
+  mode = "play",
   streak,
   result,
   mistakeEvents = [],
   sessionSaveMessage,
+  sessionSaveStatus,
   onExplainMistake,
   onTryAnother,
   onTrainTomorrow,
@@ -95,30 +109,78 @@ export function GameResultModal({
     explanation: CoachExplanation;
   } | null>(null);
   const [isUpgradeOpen, setIsUpgradeOpen] = useState(false);
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) {
+      return;
+    }
+
+    scrollContainerRef.current?.scrollTo({ top: 0 });
+  }, [activeMistakeExplanation, isOpen, isReviewingMistakes, mode]);
 
   if (!isOpen) {
     return null;
   }
 
   const resultCopy = getBrainSharpnessResultCopy(result.brainScore);
-  const resultTitle = title ?? resultCopy.title;
+  const resultTitle = title ?? getSessionTitle(result.brainScore);
+  const performanceInsight = getSessionPerformanceInsight({
+    accuracy: result.accuracy,
+    brainScore: result.brainScore,
+    difficulty,
+    elapsedSeconds,
+    focusPlan,
+    hintsUsed,
+    mistakes,
+    mode,
+    streak,
+    trainingGoal,
+  });
+  const focusInsight = getFocusInsight({
+    accuracy: result.accuracy,
+    brainScore: result.brainScore,
+    difficulty,
+    elapsedSeconds,
+    focusPlan,
+    hintsUsed,
+    mistakes,
+    mode,
+    streak,
+    trainingGoal,
+  });
   const resultSubtitle =
     subtitle ??
-    `${resultCopy.message} Come back tomorrow to keep your clarity streak.`;
+    `${performanceInsight} ${mode === "daily" ? "Come back tomorrow to keep the ritual warm." : "This session is now part of your training loop."}`;
+  const saveCopy = getProgressionSaveCopy(sessionSaveStatus);
+  const primaryCta =
+    mode === "daily" ? (
+      <Button asChild type="button">
+        <Link href="/leaderboard">
+          <Trophy className="h-4 w-4" />
+          View Rankings
+        </Link>
+      </Button>
+    ) : (
+      <Button onClick={onTryAnother} type="button">
+        <RotateCw className="h-4 w-4" />
+        Train Again
+      </Button>
+    );
 
   return (
     <motion.div
       animate={{ opacity: 1 }}
       aria-label="Puzzle completion result"
       aria-modal="true"
-      className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-background/84 px-4 py-6 backdrop-blur-xl"
+      className="fixed inset-0 z-50 flex items-start justify-center overflow-hidden bg-background/84 px-3 py-4 backdrop-blur-xl sm:px-6 sm:py-6"
       initial={{ opacity: 0 }}
       role="dialog"
       transition={{ duration: 0.22, ease: "easeOut" }}
     >
       <motion.div
         animate={{ opacity: 1, scale: 1, y: 0 }}
-        className="relative w-full max-w-3xl overflow-hidden rounded-lg border border-primary/25 bg-card shadow-[0_0_80px_rgb(129_140_248_/_0.16)]"
+        className="relative flex max-h-[calc(100dvh-2rem)] w-full max-w-4xl flex-col overflow-hidden rounded-lg border border-primary/25 bg-card shadow-[0_0_80px_rgb(129_140_248_/_0.16)] sm:max-h-[calc(100dvh-3rem)]"
         initial={{ opacity: 0, scale: 0.975, y: 18 }}
         transition={{ duration: 0.34, ease: [0.16, 1, 0.3, 1] }}
       >
@@ -128,168 +190,159 @@ export function GameResultModal({
           transition={{ duration: 2.8, repeat: Infinity, ease: "easeInOut" }}
         />
 
-        <div className="grid gap-6 border-b border-border/70 bg-secondary/30 p-5 sm:grid-cols-[1fr_240px] sm:p-7">
-          <div className="flex flex-col justify-between gap-5">
-            <div>
+        <div className="min-h-0 overflow-y-auto" ref={scrollContainerRef}>
+          <div className="grid gap-7 border-b border-border/70 bg-secondary/30 p-6 sm:p-8 lg:grid-cols-[minmax(0,1fr)_280px] lg:gap-9">
+            <div className="flex flex-col justify-between gap-6">
+              <div>
+                <motion.div
+                  animate={{ opacity: 1, y: 0 }}
+                  className="inline-flex items-center gap-2 rounded-full border border-success/30 bg-success/10 px-3 py-1 text-xs font-medium text-success"
+                  initial={{ opacity: 0, y: 6 }}
+                  transition={{ delay: 0.1, duration: 0.24 }}
+                >
+                  <Medal className="h-3.5 w-3.5" />
+                  {resultCopy.badge}
+                </motion.div>
+                <motion.h2
+                  animate={{ opacity: 1, y: 0 }}
+                  className="mt-4 font-display text-3xl font-semibold tracking-normal sm:text-5xl"
+                  initial={{ opacity: 0, y: 10 }}
+                  transition={{ delay: 0.16, duration: 0.28, ease: "easeOut" }}
+                >
+                  {resultTitle}
+                </motion.h2>
+                <motion.p
+                  animate={{ opacity: 1, y: 0 }}
+                  className="mt-4 max-w-2xl text-sm leading-6 text-muted-foreground sm:text-base"
+                  initial={{ opacity: 0, y: 10 }}
+                  transition={{ delay: 0.22, duration: 0.28, ease: "easeOut" }}
+                >
+                  {resultSubtitle}
+                </motion.p>
+              </div>
+
               <motion.div
                 animate={{ opacity: 1, y: 0 }}
-                className="inline-flex items-center gap-2 rounded-full border border-success/30 bg-success/10 px-3 py-1 text-xs font-medium text-success"
-                initial={{ opacity: 0, y: 6 }}
-                transition={{ delay: 0.1, duration: 0.24 }}
+                className="inline-flex w-fit items-center gap-2 rounded-md border border-border/70 bg-background/45 px-3 py-2 text-sm text-muted-foreground"
+                initial={{ opacity: 0, y: 8 }}
+                transition={{ delay: 0.34, duration: 0.25, ease: "easeOut" }}
               >
-                <Medal className="h-3.5 w-3.5" />
-                {resultCopy.badge}
+                <Trophy className="h-4 w-4 text-warning" />
+                {mode === "daily"
+                  ? "Today's clarity ritual is complete"
+                  : `Faster than ${result.fasterThanPercent}% of players today`}
               </motion.div>
-              <motion.h2
-                animate={{ opacity: 1, y: 0 }}
-                className="mt-4 font-display text-3xl font-semibold tracking-normal sm:text-5xl"
-                initial={{ opacity: 0, y: 10 }}
-                transition={{ delay: 0.16, duration: 0.28, ease: "easeOut" }}
-              >
-                {resultTitle}
-              </motion.h2>
-              <motion.p
-                animate={{ opacity: 1, y: 0 }}
-                className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground sm:text-base"
-                initial={{ opacity: 0, y: 10 }}
-                transition={{ delay: 0.22, duration: 0.28, ease: "easeOut" }}
-              >
-                {resultSubtitle}
-              </motion.p>
             </div>
 
             <motion.div
-              animate={{ opacity: 1, y: 0 }}
-              className="inline-flex w-fit items-center gap-2 rounded-md border border-border/70 bg-background/45 px-3 py-2 text-sm text-muted-foreground"
-              initial={{ opacity: 0, y: 8 }}
-              transition={{ delay: 0.34, duration: 0.25, ease: "easeOut" }}
+              animate={{ opacity: 1, scale: 1 }}
+              className="grid min-h-52 place-items-center rounded-lg border border-primary/25 bg-primary/10 p-5 text-center shadow-[inset_0_0_36px_rgb(129_140_248_/_0.08)] sm:min-h-56"
+              initial={{ opacity: 0, scale: 0.94 }}
+              transition={{ delay: 0.18, duration: 0.32, ease: "easeOut" }}
             >
-              <Trophy className="h-4 w-4 text-warning" />
-              Faster than {result.fasterThanPercent}% of players today
+              <div>
+                <div className="mx-auto mb-3 grid h-10 w-10 place-items-center rounded-md border border-primary/30 bg-primary/15 text-primary">
+                  <Gauge className="h-5 w-5" />
+                </div>
+                <div className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
+                  Brain Sharpness
+                </div>
+                <div className="mt-2 font-display text-7xl font-semibold leading-none text-primary sm:text-8xl">
+                  <CountUpScore value={result.brainScore} />
+                </div>
+                <div className="mt-2 text-xs text-muted-foreground">out of 100</div>
+              </div>
             </motion.div>
           </div>
 
-          <motion.div
-            animate={{ opacity: 1, scale: 1 }}
-            className="grid min-h-56 place-items-center rounded-lg border border-primary/25 bg-primary/10 p-5 text-center shadow-[inset_0_0_36px_rgb(129_140_248_/_0.08)]"
-            initial={{ opacity: 0, scale: 0.94 }}
-            transition={{ delay: 0.18, duration: 0.32, ease: "easeOut" }}
-          >
-            <div>
-              <div className="mx-auto mb-3 grid h-10 w-10 place-items-center rounded-md border border-primary/30 bg-primary/15 text-primary">
-                <Gauge className="h-5 w-5" />
-              </div>
-              <div className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
-                Brain Sharpness
-              </div>
-              <div className="mt-2 font-display text-7xl font-semibold leading-none text-primary sm:text-8xl">
-                <CountUpScore value={result.brainScore} />
-              </div>
-              <div className="mt-2 text-xs text-muted-foreground">out of 100</div>
-            </div>
-          </motion.div>
-        </div>
-
-        {activeMistakeExplanation ? (
-          <MistakeExplanation
-            event={activeMistakeExplanation.event}
-            explanation={activeMistakeExplanation.explanation}
-            onBack={() => setActiveMistakeExplanation(null)}
-          />
-        ) : isReviewingMistakes ? (
-          <MistakeReview
-            mistakeEvents={mistakeEvents}
-            onBack={() => setIsReviewingMistakes(false)}
-            onUpgradePatterns={() => setIsUpgradeOpen(true)}
-            onExplainMistake={
-              onExplainMistake
-                ? (event) =>
-                    setActiveMistakeExplanation({
-                      event,
-                      explanation: onExplainMistake(event.cellIndex),
-                    })
-                : undefined
-            }
-          />
-        ) : (
-          <motion.div
-            animate="visible"
-            className="grid gap-5 p-5 sm:p-7"
-            initial="hidden"
-            variants={metricContainer}
-          >
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <ResultMetric icon={Clock3} label="Focused time" value={formatTime(elapsedSeconds)} />
-              <ResultMetric icon={Target} label="Accuracy" value={`${result.accuracy}%`} />
-              <ResultMetric icon={ShieldCheck} label="Mistakes" value={mistakes.toString()} />
-              <ResultMetric icon={Sparkles} label="Hints used" value={hintsUsed.toString()} />
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-3">
-              <HighlightMetric icon={Zap} label="XP gained" tone="primary" value={`+${result.xpGained} XP`} />
-              <HighlightMetric
-                icon={Flame}
-                label="Clarity streak"
-                tone="success"
-                value={`${streak} day${streak === 1 ? "" : "s"}`}
-              />
-              <HighlightMetric
-                icon={CalendarClock}
-                label="Difficulty"
-                tone="secondary"
-                value={getDifficultyLabel(difficulty)}
-              />
-            </div>
-
+          {activeMistakeExplanation ? (
+            <MistakeExplanation
+              event={activeMistakeExplanation.event}
+              explanation={activeMistakeExplanation.explanation}
+              onBack={() => setActiveMistakeExplanation(null)}
+            />
+          ) : isReviewingMistakes ? (
+            <MistakeReview
+              mistakeEvents={mistakeEvents}
+              onBack={() => setIsReviewingMistakes(false)}
+              onUpgradePatterns={() => setIsUpgradeOpen(true)}
+              onExplainMistake={
+                onExplainMistake
+                  ? (event) =>
+                      setActiveMistakeExplanation({
+                        event,
+                        explanation: onExplainMistake(event.cellIndex),
+                      })
+                  : undefined
+              }
+            />
+          ) : (
             <motion.div
-              className="rounded-lg border border-border/70 bg-background/45 p-4"
-              variants={metricItem}
+              animate="visible"
+              className="grid gap-5 p-5 sm:p-7"
+              initial="hidden"
+              variants={metricContainer}
             >
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <div className="font-display text-lg font-semibold">You trained your focus today.</div>
-                  <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                    One focused session beats another scroll.
-                  </p>
-                </div>
-                <div className="text-sm font-medium text-primary">Your Brain Sharpness is up.</div>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <ResultMetric icon={Clock3} label="Focused time" value={formatTime(elapsedSeconds)} />
+                <ResultMetric icon={Target} label="Accuracy" value={`${result.accuracy}%`} />
+                <ResultMetric icon={ShieldCheck} label="Mistakes" value={mistakes.toString()} />
+                <ResultMetric icon={Sparkles} label="Hints used" value={hintsUsed.toString()} />
               </div>
-            </motion.div>
 
-            {sessionSaveMessage && (
-              <motion.div
-                className="rounded-md border border-border/70 bg-secondary/35 px-4 py-3 text-sm leading-6 text-muted-foreground"
-                variants={metricItem}
-              >
-                {sessionSaveMessage}
-              </motion.div>
-            )}
+              <div className="grid gap-3 sm:grid-cols-3">
+                <HighlightMetric icon={Zap} label="XP gained" tone="primary" value={`+${result.xpGained} XP`} />
+                <HighlightMetric
+                  icon={Flame}
+                  label="Clarity streak"
+                  tone="success"
+                  value={`${streak} day${streak === 1 ? "" : "s"}`}
+                />
+                <HighlightMetric
+                  icon={CalendarClock}
+                  label="Difficulty"
+                  tone="secondary"
+                  value={getDifficultyLabel(difficulty)}
+                />
+              </div>
 
-            <motion.div className="grid gap-2 sm:grid-cols-4" variants={metricItem}>
-              <Button asChild type="button" variant="outline">
-                <Link href="/leaderboard">
-                  <Trophy className="h-4 w-4" />
-                  Rankings
-                </Link>
-              </Button>
-              {mistakes > 0 && (
-                <Button
-                  onClick={() => setIsReviewingMistakes(true)}
-                  type="button"
-                  variant="outline"
-                >
-                  <ListChecks className="h-4 w-4" />
-                  Review Mistakes
+              <FocusInsightCard
+                focusInsight={focusInsight}
+                focusPlan={focusPlan}
+                performanceInsight={performanceInsight}
+              />
+
+              <ProgressionCard
+                leaderboardCopy={mode === "daily" ? "View Rankings" : "City rank unlocks through Daily Challenge"}
+                saveCopy={saveCopy}
+                sessionSaveMessage={sessionSaveMessage}
+                status={sessionSaveStatus}
+                streak={streak}
+                xpGained={result.xpGained}
+              />
+
+              <ProReportTeaser onUpgrade={() => setIsUpgradeOpen(true)} />
+
+              <motion.div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4" variants={metricItem}>
+                {primaryCta}
+                {mistakes > 0 && (
+                  <Button
+                    onClick={() => setIsReviewingMistakes(true)}
+                    type="button"
+                    variant="outline"
+                  >
+                    <ListChecks className="h-4 w-4" />
+                    Review Mistakes
+                  </Button>
+                )}
+                <Button asChild type="button" variant="outline">
+                  <Link href="/profile">View Profile</Link>
                 </Button>
-              )}
-              <Button onClick={onTryAnother} type="button">
-                <RotateCw className="h-4 w-4" />
-                Train Again
-              </Button>
-              <ComeBackTomorrowButton onTrainTomorrow={onTrainTomorrow} />
+                {mode === "daily" && <ComeBackTomorrowButton onTrainTomorrow={onTrainTomorrow} />}
+              </motion.div>
             </motion.div>
-          </motion.div>
-        )}
+          )}
+        </div>
       </motion.div>
       <UpgradeModal
         isOpen={isUpgradeOpen}
@@ -297,6 +350,128 @@ export function GameResultModal({
         source="mistake-review"
       />
     </motion.div>
+  );
+}
+
+function FocusInsightCard({
+  focusInsight,
+  focusPlan,
+  performanceInsight,
+}: {
+  focusInsight: string;
+  focusPlan?: string | null;
+  performanceInsight: string;
+}) {
+  return (
+    <motion.div
+      className="rounded-lg border border-primary/25 bg-primary/10 p-4"
+      variants={metricItem}
+    >
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <div className="inline-flex items-center gap-2 rounded-full border border-primary/25 bg-primary/10 px-3 py-1 text-xs font-medium text-primary">
+            <Sparkles className="h-3.5 w-3.5" />
+            Focus insight
+          </div>
+          <p className="mt-3 text-sm leading-6 text-foreground">{focusInsight}</p>
+          <p className="mt-2 text-xs leading-5 text-muted-foreground">{performanceInsight}</p>
+        </div>
+        <div className="rounded-md border border-primary/25 bg-background/45 px-3 py-2 text-xs text-muted-foreground">
+          {focusPlan ?? "Personal plan unavailable"}
+        </div>
+      </div>
+    </motion.div>
+  );
+}
+
+function ProgressionCard({
+  leaderboardCopy,
+  saveCopy,
+  sessionSaveMessage,
+  status,
+  streak,
+  xpGained,
+}: {
+  leaderboardCopy: string;
+  saveCopy: string;
+  sessionSaveMessage?: string | null;
+  status?: string | null;
+  streak: number;
+  xpGained: number;
+}) {
+  const isWarning = status === "signed_out" || status === "skipped" || status === "error";
+
+  return (
+    <motion.div
+      className="grid gap-3 rounded-lg border border-border/70 bg-background/45 p-4 sm:grid-cols-3"
+      variants={metricItem}
+    >
+      <ProgressionLine icon={Zap} label="Progress" value={`+${xpGained} XP`} />
+      <ProgressionLine
+        icon={Flame}
+        label="Streak"
+        value={`${streak} day${streak === 1 ? "" : "s"}`}
+      />
+      <ProgressionLine icon={Trophy} label="Ranking" value={leaderboardCopy} />
+      <div
+        className={cn(
+          "rounded-md border px-3 py-2 text-sm leading-6 sm:col-span-3",
+          isWarning
+            ? "border-warning/25 bg-warning/10 text-warning"
+            : "border-success/25 bg-success/10 text-success",
+        )}
+      >
+        {saveCopy}
+        {sessionSaveMessage ? (
+          <span className="ml-2 text-muted-foreground">{sessionSaveMessage}</span>
+        ) : null}
+      </div>
+    </motion.div>
+  );
+}
+
+function ProgressionLine({
+  icon: Icon,
+  label,
+  value,
+}: {
+  icon: ComponentType<{ className?: string }>;
+  label: string;
+  value: string;
+}) {
+  return (
+    <div className="flex items-center gap-3 rounded-md border border-border/70 bg-secondary/35 px-3 py-2">
+      <Icon className="h-4 w-4 text-primary" />
+      <div>
+        <div className="text-xs text-muted-foreground">{label}</div>
+        <div className="text-sm font-medium">{value}</div>
+      </div>
+    </div>
+  );
+}
+
+function ProReportTeaser({ onUpgrade }: { onUpgrade: () => void }) {
+  return (
+    <motion.button
+      className="rounded-lg border border-primary/20 bg-secondary/25 p-4 text-left transition hover:border-primary/35 hover:bg-secondary/35"
+      onClick={onUpgrade}
+      type="button"
+      variants={metricItem}
+    >
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <div className="flex items-center gap-2 text-sm font-medium text-primary">
+            <Lock className="h-4 w-4" />
+            Unlock weekly Brain Report
+          </div>
+          <p className="mt-1 text-sm leading-6 text-muted-foreground">
+            Pro connects this result with your week: recurring mistakes, best focus window, and the
+            next plan adjustment.
+          </p>
+        </div>
+        <span className="text-xs font-medium text-primary">Preview Pro</span>
+      </div>
+    </motion.button>
   );
 }
 
@@ -328,8 +503,7 @@ function MistakeReview({
             Review your thinking, calmly.
           </h3>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
-            These moments become part of your training history so your focus pattern gets clearer
-            over time.
+            These moments become your next training edge. Review them as signals, not punishment.
           </p>
         </div>
         <Button onClick={onBack} type="button" variant="secondary">

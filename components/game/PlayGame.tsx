@@ -6,6 +6,7 @@ import { Gauge, History, Medal, Timer, TriangleAlert } from "lucide-react";
 
 import { GameControls } from "@/components/game/GameControls";
 import { GameAssistantPanel } from "@/components/game/GameAssistantPanel";
+import { GameCockpitLayout } from "@/components/game/GameCockpitLayout";
 import { GameResultModal } from "@/components/game/GameResultModal";
 import { formatTime, GameTimer } from "@/components/game/GameTimer";
 import { GameStatusBar } from "@/components/game/GameStatusBar";
@@ -32,6 +33,10 @@ import {
   saveGameSessionToSupabase,
   type GameSessionSaveStatus,
 } from "@/lib/supabase/gameSessions";
+import {
+  getCurrentProfilePersonalization,
+  type ProfilePersonalization,
+} from "@/lib/supabase/personalization";
 import { explainSelectedCell, type CoachExplanation } from "@/lib/sudoku/coach";
 import { cn } from "@/lib/utils";
 import { useGameStore } from "@/store/gameStore";
@@ -71,6 +76,7 @@ export function PlayGame() {
   const [savedProgressToResume, setSavedProgressToResume] = useState<SavedPlayProgress | null>(null);
   const [restoredMessage, setRestoredMessage] = useState<string | null>(null);
   const [sessionSaveStatus, setSessionSaveStatus] = useState<GameSessionSaveStatus | null>(null);
+  const [personalization, setPersonalization] = useState<ProfilePersonalization | null>(null);
 
   useEffect(() => {
     setMode("play");
@@ -87,6 +93,10 @@ export function PlayGame() {
     initializeGeneratedPuzzle();
     window.queueMicrotask(() => setHasResolvedInitialProgress(true));
   }, [initializeGeneratedPuzzle, setMode]);
+
+  useEffect(() => {
+    void getCurrentProfilePersonalization().then(setPersonalization);
+  }, []);
 
   useEffect(() => {
     if (currentPuzzle.id.startsWith("mindoku-daily-")) {
@@ -251,9 +261,39 @@ export function PlayGame() {
 
   return (
     <PageShell className="max-w-7xl pb-24 pt-3 lg:pb-4 lg:pt-4">
-      <section className="grid gap-4 lg:grid-cols-[minmax(0,560px)_minmax(360px,420px)] lg:items-start lg:justify-center xl:grid-cols-[minmax(0,580px)_minmax(390px,440px)]">
-        <div className="min-w-0 lg:col-start-1">
-          <div className="mx-auto w-full max-w-[600px] lg:mx-0">
+      <GameCockpitLayout
+        assistantRail={
+          <GameAssistantPanel
+            coachExplanation={coachExplanation}
+            difficultyControl={
+              <DifficultySelector
+                selectedDifficulty={selectedDifficulty}
+                setDifficulty={setDifficulty}
+              />
+            }
+            hasSelectedCell={selectedIndex !== null}
+            isComplete={isComplete}
+            lensCandidates={selectedCandidates}
+            lensMessage={
+              selectedCellValue
+                ? `This cell is already filled with ${selectedCellValue}. Clear it to review candidates.`
+                : "Select an empty cell to inspect possible candidates."
+            }
+            onExplain={() =>
+              setCoachState({
+                boardKey,
+                explanation: explainSelectedCell(board, solution, selectedIndex),
+                puzzleId: currentPuzzle.id,
+              })
+            }
+            onUseHint={useHint}
+            sessionControls={<GameControls onNewPuzzle={handleNewPuzzle} onResetGame={handleResetGame} />}
+            statusLabel={isComplete ? "Complete" : "Active"}
+            title={currentPuzzle.title}
+          />
+        }
+        boardPane={
+          <>
             <div className="mb-3">
               <Badge variant={isComplete ? "success" : "default"}>
                 {getDifficultyLabel(currentPuzzle.difficulty)} training
@@ -302,44 +342,10 @@ export function PlayGame() {
             <div className="mt-3 lg:hidden">
               <NumberPad />
             </div>
-          </div>
-        </div>
-
-        <aside className="space-y-3 lg:sticky lg:top-16">
-          <GameAssistantPanel
-            coachExplanation={coachExplanation}
-            difficultyControl={
-              <DifficultySelector
-                selectedDifficulty={selectedDifficulty}
-                setDifficulty={setDifficulty}
-              />
-            }
-            hasSelectedCell={selectedIndex !== null}
-            isComplete={isComplete}
-            lensCandidates={selectedCandidates}
-            lensMessage={
-              selectedCellValue
-                ? `This cell is already filled with ${selectedCellValue}. Clear it to review candidates.`
-                : "Select an empty cell to inspect possible candidates."
-            }
-            onExplain={() =>
-              setCoachState({
-                boardKey,
-                explanation: explainSelectedCell(board, solution, selectedIndex),
-                puzzleId: currentPuzzle.id,
-              })
-            }
-            onUseHint={useHint}
-            sessionControls={<GameControls onNewPuzzle={handleNewPuzzle} onResetGame={handleResetGame} />}
-            statusLabel={isComplete ? "Complete" : "Active"}
-            title={currentPuzzle.title}
-          />
-
-          <div className="hidden rounded-lg border border-border/70 bg-card/80 p-3 shadow-sm backdrop-blur lg:block">
-            <NumberPad orientation="keypad" />
-          </div>
-
-          {isComplete && (
+          </>
+        }
+        completionPanel={
+          isComplete ? (
             <motion.div
               animate={{ opacity: 1, y: 0 }}
               className="mt-4 rounded-lg border border-success/35 bg-success/10 p-5"
@@ -358,16 +364,19 @@ export function PlayGame() {
                 </div>
               </div>
             </motion.div>
-          )}
-        </aside>
-      </section>
+          ) : null
+        }
+        desktopKeypad={<NumberPad orientation="keypad" />}
+      />
       <GameResultModal
         difficulty={currentPuzzle.difficulty}
         elapsedSeconds={elapsedSeconds}
         hintsUsed={hintsUsed}
         isOpen={isComplete}
+        focusPlan={personalization?.focusPlan}
         mistakeEvents={mistakeEvents}
         mistakes={mistakes}
+        mode="play"
         onExplainMistake={(cellIndex) => {
           const explanationBoard = board.map((value, index) =>
             index === cellIndex ? null : value,
@@ -383,8 +392,10 @@ export function PlayGame() {
         onTryAnother={handleNewPuzzle}
         result={result}
         sessionSaveMessage={sessionSaveStatus?.message ?? null}
+        sessionSaveStatus={sessionSaveStatus?.status ?? null}
         streak={streak}
         subtitle="A clean Focus Mode session logged for speed, precision, and reasoning discipline."
+        trainingGoal={personalization?.trainingGoal}
       />
     </PageShell>
   );

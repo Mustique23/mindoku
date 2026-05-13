@@ -16,6 +16,7 @@ import {
 
 import { GameControls } from "@/components/game/GameControls";
 import { GameAssistantPanel } from "@/components/game/GameAssistantPanel";
+import { GameCockpitLayout } from "@/components/game/GameCockpitLayout";
 import { GameResultModal } from "@/components/game/GameResultModal";
 import { GameTimer, formatTime } from "@/components/game/GameTimer";
 import { GameStatusBar } from "@/components/game/GameStatusBar";
@@ -38,6 +39,15 @@ import {
 } from "@/lib/leaderboard/dailyResults";
 import { calculateBrainScore } from "@/lib/scoring/brainScore";
 import { getBrainSharpnessResultCopy } from "@/lib/scoring/resultCopy";
+import {
+  getFocusInsight,
+  getProgressionSaveCopy,
+  getSessionTitle,
+} from "@/lib/scoring/sessionInsights";
+import {
+  getCurrentProfilePersonalization,
+  type ProfilePersonalization,
+} from "@/lib/supabase/personalization";
 import {
   saveGameSessionToSupabase,
   type GameSessionSaveStatus,
@@ -62,6 +72,7 @@ export function DailyChallenge() {
   });
   const [showResult, setShowResult] = useState(false);
   const [leaderboardStatus, setLeaderboardStatus] = useState<DailyResultSaveStatus | null>(null);
+  const [personalization, setPersonalization] = useState<ProfilePersonalization | null>(null);
 
   const {
     currentPuzzle,
@@ -98,6 +109,10 @@ export function DailyChallenge() {
       }
     });
   }, [dailyPuzzle, dateKey, loadPuzzle, setMode]);
+
+  useEffect(() => {
+    void getCurrentProfilePersonalization().then(setPersonalization);
+  }, []);
 
   const filledCells = board.filter(Boolean).length;
   const givenCount = givenCells.filter(Boolean).length;
@@ -217,8 +232,10 @@ export function DailyChallenge() {
     return (
       <CompletedDailySummary
         displayDate={displayDate}
+        personalization={personalization}
         leaderboardStatus={leaderboardStatus}
         result={completedResult}
+        sessionSaveStatus={sessionSaveStatus}
         streak={streak}
       />
     );
@@ -226,9 +243,34 @@ export function DailyChallenge() {
 
   return (
     <PageShell className="max-w-7xl pb-24 pt-3 lg:pb-4 lg:pt-4">
-      <section className="grid gap-3 lg:grid-cols-[minmax(0,520px)_160px_minmax(300px,330px)] lg:items-start lg:justify-center xl:grid-cols-[minmax(0,560px)_176px_minmax(320px,350px)]">
-        <div className="min-w-0 lg:col-start-1">
-          <div className="mx-auto w-full max-w-[600px] lg:mx-0">
+      <GameCockpitLayout
+        assistantRail={
+          <GameAssistantPanel
+            coachExplanation={coachExplanation}
+            difficultyControl={<DailyDifficultyControl difficulty={dailyPuzzle.difficulty} />}
+            hasSelectedCell={selectedIndex !== null}
+            isComplete={isComplete}
+            lensCandidates={selectedCandidates}
+            lensMessage={
+              selectedCellValue
+                ? `This cell is already filled with ${selectedCellValue}. Clear it to review candidates.`
+                : "Select an empty cell to inspect possible candidates."
+            }
+            onExplain={() =>
+              setCoachState({
+                boardKey,
+                explanation: explainSelectedCell(board, solution, selectedIndex),
+                puzzleId: currentPuzzle.id,
+              })
+            }
+            onUseHint={useHint}
+            sessionControls={<GameControls showNewPuzzle={false} />}
+            statusLabel={getDifficultyLabel(dailyPuzzle.difficulty)}
+            title="Daily ritual"
+          />
+        }
+        boardPane={
+          <>
             <div className="mb-3">
               <div className="flex flex-wrap gap-2">
                 <Badge>Today&apos;s Brain Challenge</Badge>
@@ -261,49 +303,20 @@ export function DailyChallenge() {
             <div className="mt-3 lg:hidden">
               <NumberPad />
             </div>
-          </div>
-        </div>
-
-        <div className="hidden pt-[136px] lg:block">
-          <div className="rounded-lg border border-border/70 bg-card/80 p-2.5 shadow-sm backdrop-blur">
-            <NumberPad orientation="keypad" />
-          </div>
-        </div>
-
-        <aside className="lg:sticky lg:top-16">
-          <GameAssistantPanel
-            coachExplanation={coachExplanation}
-            difficultyControl={<DailyDifficultyControl difficulty={dailyPuzzle.difficulty} />}
-            hasSelectedCell={selectedIndex !== null}
-            isComplete={isComplete}
-            lensCandidates={selectedCandidates}
-            lensMessage={
-              selectedCellValue
-                ? `This cell is already filled with ${selectedCellValue}. Clear it to review candidates.`
-                : "Select an empty cell to inspect possible candidates."
-            }
-            onExplain={() =>
-              setCoachState({
-                boardKey,
-                explanation: explainSelectedCell(board, solution, selectedIndex),
-                puzzleId: currentPuzzle.id,
-              })
-            }
-            onUseHint={useHint}
-            sessionControls={<GameControls showNewPuzzle={false} />}
-            statusLabel={getDifficultyLabel(dailyPuzzle.difficulty)}
-            title="Daily ritual"
-          />
-        </aside>
-      </section>
+          </>
+        }
+        desktopKeypad={<NumberPad orientation="keypad" />}
+      />
 
       <GameResultModal
         difficulty={dailyPuzzle.difficulty}
         elapsedSeconds={elapsedSeconds}
         hintsUsed={hintsUsed}
         isOpen={showResult}
+        focusPlan={personalization?.focusPlan}
         mistakeEvents={mistakeEvents}
         mistakes={mistakes}
+        mode="daily"
         onExplainMistake={(cellIndex) => {
           const explanationBoard = board.map((value, index) =>
             index === cellIndex ? null : value,
@@ -320,7 +333,9 @@ export function DailyChallenge() {
         onTryAnother={() => router.push("/play")}
         result={result}
         sessionSaveMessage={sessionSaveStatus?.message ?? leaderboardStatus?.message ?? null}
+        sessionSaveStatus={sessionSaveStatus?.status ?? leaderboardStatus?.status ?? null}
         streak={streak.currentStreak}
+        trainingGoal={personalization?.trainingGoal}
       />
     </PageShell>
   );
@@ -328,16 +343,33 @@ export function DailyChallenge() {
 
 function CompletedDailySummary({
   displayDate,
+  personalization,
   leaderboardStatus,
   result,
+  sessionSaveStatus,
   streak,
 }: {
   displayDate: string;
+  personalization: ProfilePersonalization | null;
   leaderboardStatus: DailyResultSaveStatus | null;
   result: DailyResult;
+  sessionSaveStatus: GameSessionSaveStatus | null;
   streak: DailyStreak;
 }) {
   const resultCopy = getBrainSharpnessResultCopy(result.brainScore);
+  const focusInsight = getFocusInsight({
+    accuracy: result.accuracy,
+    brainScore: result.brainScore,
+    difficulty: result.difficulty,
+    elapsedSeconds: result.time,
+    focusPlan: personalization?.focusPlan,
+    hintsUsed: result.hintsUsed,
+    mistakes: result.mistakes,
+    mode: "daily",
+    streak: streak.currentStreak,
+    trainingGoal: personalization?.trainingGoal,
+  });
+  const saveCopy = getProgressionSaveCopy(sessionSaveStatus?.status ?? leaderboardStatus?.status);
 
   return (
     <PageShell className="max-w-5xl pt-8">
@@ -347,18 +379,19 @@ function CompletedDailySummary({
         initial={{ opacity: 0, y: 12 }}
         transition={{ duration: 0.24, ease: "easeOut" }}
       >
-        <div className="grid gap-6 border-b border-border/70 bg-secondary/30 p-6 sm:grid-cols-[1fr_220px] sm:p-8">
+        <div className="grid gap-7 border-b border-border/70 bg-secondary/30 p-6 sm:p-8 lg:grid-cols-[minmax(0,1fr)_280px] lg:gap-9">
           <div>
             <Badge variant="success">You trained your focus today</Badge>
             <h1 className="mt-4 font-display text-3xl font-semibold tracking-normal sm:text-5xl">
-              {resultCopy.title}
+              {getSessionTitle(result.brainScore)}
             </h1>
-            <p className="mt-3 max-w-2xl text-sm leading-6 text-muted-foreground sm:text-base">
-              {displayDate} is logged. {resultCopy.message} Come back tomorrow to keep your clarity
-              streak.
+            <p className="mt-4 max-w-2xl text-sm leading-6 text-muted-foreground sm:text-base">
+              {displayDate} is logged. {resultCopy.message} Come back tomorrow to protect the
+              ritual.
             </p>
           </div>
-          <div className="rounded-lg border border-primary/25 bg-primary/10 p-5 text-center">
+          <div className="grid min-h-52 place-items-center rounded-lg border border-primary/25 bg-primary/10 p-5 text-center shadow-[inset_0_0_36px_rgb(129_140_248_/_0.08)] sm:min-h-56">
+            <div>
             <div className="mx-auto mb-3 grid h-10 w-10 place-items-center rounded-md border border-primary/30 bg-primary/15 text-primary">
               <Gauge className="h-5 w-5" />
             </div>
@@ -369,6 +402,7 @@ function CompletedDailySummary({
               {result.brainScore}
             </div>
             <div className="mt-2 text-xs text-muted-foreground">today&apos;s score</div>
+            </div>
           </div>
         </div>
 
@@ -394,6 +428,28 @@ function CompletedDailySummary({
             />
           </div>
 
+          <div className="rounded-lg border border-primary/25 bg-primary/10 p-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+              <div>
+                <div className="inline-flex items-center gap-2 rounded-full border border-primary/25 bg-primary/10 px-3 py-1 text-xs font-medium text-primary">
+                  <Brain className="h-3.5 w-3.5" />
+                  Focus insight
+                </div>
+                <p className="mt-3 text-sm leading-6">{focusInsight}</p>
+                <p className="mt-2 text-xs leading-5 text-muted-foreground">
+                  Come back tomorrow for the next shared clarity rep.
+                </p>
+              </div>
+              <div className="rounded-md border border-primary/25 bg-background/45 px-3 py-2 text-xs text-muted-foreground">
+                {personalization?.focusPlan ?? "Daily clarity ritual"}
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-md border border-success/25 bg-success/10 px-4 py-3 text-sm leading-6 text-success">
+            {saveCopy}
+          </div>
+
           <div className="flex flex-col gap-2 sm:flex-row">
             <Button asChild>
               <Link href="/leaderboard">
@@ -402,7 +458,7 @@ function CompletedDailySummary({
               </Link>
             </Button>
             <Button asChild variant="outline">
-              <Link href="/play">Train Again</Link>
+              <Link href="/play">Try Focus Mode</Link>
             </Button>
           </div>
 

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { createPortal } from "react-dom";
 import { motion } from "framer-motion";
 import { Brain, Check, Crown, Sparkles, X } from "lucide-react";
 
@@ -20,23 +21,23 @@ const sourceCopy = {
 };
 
 export function UpgradeModal({ isOpen, onClose, source = "pro-page" }: UpgradeModalProps) {
-  if (!isOpen) {
+  if (!isOpen || typeof document === "undefined") {
     return null;
   }
 
-  return (
+  return createPortal(
     <motion.div
       animate={{ opacity: 1 }}
       aria-label="Upgrade to Mindoku Pro"
       aria-modal="true"
-      className="fixed inset-0 z-[70] grid place-items-center overflow-y-auto bg-background/86 px-4 py-6 backdrop-blur-xl"
+      className="fixed inset-0 z-[1000] grid place-items-center overflow-y-auto bg-background/86 px-4 py-6 backdrop-blur-xl"
       initial={{ opacity: 0 }}
       role="dialog"
       transition={{ duration: 0.18, ease: "easeOut" }}
     >
       <motion.div
         animate={{ opacity: 1, scale: 1, y: 0 }}
-        className="relative w-full max-w-2xl overflow-hidden rounded-lg border border-primary/25 bg-card shadow-[0_0_90px_rgb(129_140_248_/_0.18)]"
+        className="relative z-[1001] w-full max-w-2xl overflow-hidden rounded-lg border border-primary/25 bg-card shadow-[0_0_90px_rgb(129_140_248_/_0.18)]"
         initial={{ opacity: 0, scale: 0.975, y: 16 }}
         transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
       >
@@ -93,7 +94,8 @@ export function UpgradeModal({ isOpen, onClose, source = "pro-page" }: UpgradeMo
           </div>
         </div>
       </motion.div>
-    </motion.div>
+    </motion.div>,
+    document.body,
   );
 }
 
