@@ -2,6 +2,7 @@
 
 import { motion, useReducedMotion } from "framer-motion";
 
+import { getPremiumEnvironmentById, type PremiumEnvironmentId } from "@/lib/premium/environments";
 import { cn } from "@/lib/utils";
 
 type AtmosphereMode = "calm" | "energetic" | "premium" | "profile";
@@ -56,13 +57,16 @@ const modeStyles: Record<
 
 export function MindokuAtmosphere({
   className,
+  environmentId = "classic",
   mode,
 }: {
   className?: string;
+  environmentId?: PremiumEnvironmentId;
   mode: AtmosphereMode;
 }) {
   const reduceMotion = useReducedMotion();
   const style = modeStyles[mode];
+  const environment = getPremiumEnvironmentById(environmentId);
 
   return (
     <div
@@ -70,6 +74,9 @@ export function MindokuAtmosphere({
       className={cn("pointer-events-none fixed inset-0 z-0 overflow-hidden", className)}
     >
       <div className={cn("absolute inset-0 opacity-90", style.base)} />
+      {environment.atmosphereClass && (
+        <div className={cn("absolute inset-0 opacity-90", environment.atmosphereClass)} />
+      )}
       <div className={cn("absolute inset-0", style.veil)} />
       <motion.div
         animate={

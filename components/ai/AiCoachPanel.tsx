@@ -14,6 +14,7 @@ type AiCoachPanelProps = {
   aiCoachUsageLabel?: string;
   explanation: CoachExplanation | null;
   hasSelectedCell: boolean;
+  isPro?: boolean;
   isAiCoachLoading?: boolean;
   isComplete: boolean;
   onAskAiCoach?: () => void;
@@ -27,6 +28,7 @@ export function AiCoachPanel({
   aiCoachUsageLabel,
   explanation,
   hasSelectedCell,
+  isPro = false,
   isAiCoachLoading,
   isComplete,
   onAskAiCoach,
@@ -59,6 +61,7 @@ export function AiCoachPanel({
           aiCoachUsageLabel={aiCoachUsageLabel}
           explanation={explanation}
           hasSelectedCell={hasSelectedCell}
+          isPro={isPro}
           isAiCoachLoading={isAiCoachLoading}
           isComplete={isComplete}
           onAskAiCoach={onAskAiCoach}
@@ -76,6 +79,7 @@ export function AiCoachContent({
   aiCoachUsageLabel = "3 free AI coaching sessions today",
   explanation,
   hasSelectedCell,
+  isPro = false,
   isAiCoachLoading = false,
   isComplete,
   onAskAiCoach,
@@ -148,7 +152,9 @@ export function AiCoachContent({
       </div>
 
       <div className="text-xs leading-5 text-muted-foreground">
-        {aiCoachUsageLabel}. Unlock unlimited coaching with Mindoku Pro.
+        {isPro
+          ? aiCoachUsageLabel
+          : `${aiCoachUsageLabel}. Unlock unlimited coaching with Mindoku Pro.`}
       </div>
     </div>
   );

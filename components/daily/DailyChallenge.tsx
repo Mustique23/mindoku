@@ -22,6 +22,7 @@ import { GameResultModal } from "@/components/game/GameResultModal";
 import { GameTimer, formatTime } from "@/components/game/GameTimer";
 import { GameStatusBar } from "@/components/game/GameStatusBar";
 import { NumberPad } from "@/components/game/NumberPad";
+import { PremiumEnvironmentSelector } from "@/components/premium/PremiumEnvironmentSelector";
 import { SudokuBoard } from "@/components/game/SudokuBoard";
 import { UpgradeModal } from "@/components/marketing/UpgradeModal";
 import { Badge } from "@/components/ui/badge";
@@ -36,6 +37,7 @@ import {
 } from "@/lib/ai/coachUsage";
 import { getDisplayDate, getLocalDateKey, getTodayDailyPuzzle } from "@/lib/daily/challenge";
 import {
+  clearLocalDailyTestState,
   getDailyResult,
   getDailyStreak,
   saveDailyResult,
@@ -43,11 +45,13 @@ import {
   type DailyStreak,
 } from "@/lib/daily/progress";
 import {
+  hasDailyResultInSupabase,
   saveDailyResultToSupabase,
   type DailyResultSaveStatus,
 } from "@/lib/leaderboard/dailyResults";
 import { calculateBrainScore } from "@/lib/scoring/brainScore";
 import { cardReveal, pageReveal } from "@/lib/motion/presets";
+import { usePremiumEnvironment } from "@/lib/premium/usePremiumEnvironment";
 import { getBrainSharpnessResultCopy } from "@/lib/scoring/resultCopy";
 import {
   getFocusInsight,
@@ -71,9 +75,9 @@ export function DailyChallenge() {
   const router = useRouter();
   const hasSavedResult = useRef(false);
   const hasSyncedStoredResult = useRef(false);
-  const dateKey = useMemo(() => getLocalDateKey(), []);
-  const displayDate = useMemo(() => getDisplayDate(dateKey), [dateKey]);
-  const dailyPuzzle = useMemo(() => getTodayDailyPuzzle(dateKey), [dateKey]);
+  const [dateKey, setDateKey] = useState<string | null>(null);
+  const displayDate = dateKey ? getDisplayDate(dateKey) : "Daily Challenge";
+  const dailyPuzzle = useMemo(() => (dateKey ? getTodayDailyPuzzle(dateKey) : null), [dateKey]);
   const [completedResult, setCompletedResult] = useState<DailyResult | null>(null);
   const [streak, setStreak] = useState<DailyStreak>({
     currentStreak: 0,
@@ -82,6 +86,8 @@ export function DailyChallenge() {
   });
   const [showResult, setShowResult] = useState(false);
   const [leaderboardStatus, setLeaderboardStatus] = useState<DailyResultSaveStatus | null>(null);
+  const [isDebugMode, setIsDebugMode] = useState(false);
+  const [hasServerDailyResult, setHasServerDailyResult] = useState(false);
   const [personalization, setPersonalization] = useState<ProfilePersonalization | null>(null);
   const [aiCoachState, setAiCoachState] = useState<{
     error: string | null;
@@ -109,6 +115,7 @@ export function DailyChallenge() {
     elapsedSeconds,
     isComplete,
     loadPuzzle,
+    resetGame,
     selectCell,
     setMode,
     useHint,
@@ -121,6 +128,16 @@ export function DailyChallenge() {
   const [sessionSaveStatus, setSessionSaveStatus] = useState<GameSessionSaveStatus | null>(null);
 
   useEffect(() => {
+    window.queueMicrotask(() => {
+      setDateKey(getLocalDateKey());
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!dateKey || !dailyPuzzle) {
+      return;
+    }
+
     setMode("daily");
     window.queueMicrotask(() => {
       const todayResult = getDailyResult(dateKey);
@@ -134,6 +151,24 @@ export function DailyChallenge() {
   }, [dailyPuzzle, dateKey, loadPuzzle, setMode]);
 
   useEffect(() => {
+    window.queueMicrotask(() => {
+      setIsDebugMode(new URLSearchParams(window.location.search).get("debug") === "1");
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!isDebugMode) {
+      return;
+    }
+
+    if (!dateKey) {
+      return;
+    }
+
+    void hasDailyResultInSupabase(dateKey).then(setHasServerDailyResult);
+  }, [dateKey, isDebugMode]);
+
+  useEffect(() => {
     void getCurrentProfilePersonalization().then(setPersonalization);
   }, []);
 
@@ -141,13 +176,15 @@ export function DailyChallenge() {
   const givenCount = givenCells.filter(Boolean).length;
   const correctPlacements = Math.max(1, filledCells - givenCount);
   const result = calculateBrainScore({
-    difficulty: dailyPuzzle.difficulty,
+    difficulty: dailyPuzzle?.difficulty ?? "medium",
     elapsedSeconds,
     mistakes,
     hintsUsed,
     correctPlacements,
   });
   const selectedCellValue = selectedIndex === null ? null : board[selectedIndex];
+  const isPro = personalization?.isPro ?? false;
+  const { selectedEnvironment } = usePremiumEnvironment(isPro);
   const aiCoachUsageLabel = personalization?.isPro
     ? getAiCoachUsageStatus(true).label
     : aiCoachUsage.label;
@@ -179,7 +216,7 @@ export function DailyChallenge() {
   }
 
   async function handleAskAiCoach() {
-    if (selectedIndex === null || isComplete) {
+    if (selectedIndex === null || isComplete || !dailyPuzzle) {
       return;
     }
 
@@ -221,9 +258,30 @@ export function DailyChallenge() {
     setAiCoachState({ error: null, isLoading: false, message: response.message });
   }
 
+  function handleResetLocalDailyTestState() {
+    if (!dateKey || !dailyPuzzle) {
+      return;
+    }
+
+    clearLocalDailyTestState(dateKey);
+    hasSavedResult.current = false;
+    hasSyncedStoredResult.current = false;
+    setCompletedResult(null);
+    setShowResult(false);
+    setLeaderboardStatus(null);
+    setSessionSaveStatus(null);
+    setStreak(getDailyStreak());
+    setCoachState(null);
+    setAiCoachState({ error: null, isLoading: false, message: null });
+    loadPuzzle(dailyPuzzle);
+    resetGame();
+  }
+
   useEffect(() => {
     if (
       !isComplete ||
+      !dateKey ||
+      !dailyPuzzle ||
       completedResult ||
       hasSavedResult.current ||
       currentPuzzle.id !== dailyPuzzle.id
@@ -269,9 +327,8 @@ export function DailyChallenge() {
     }).then(setSessionSaveStatus);
   }, [
     completedResult,
+    dailyPuzzle,
     currentPuzzle.id,
-    dailyPuzzle.difficulty,
-    dailyPuzzle.id,
     dateKey,
     elapsedSeconds,
     hintsUsed,
@@ -309,12 +366,29 @@ export function DailyChallenge() {
     }).then(setSessionSaveStatus);
   }, [completedResult, showResult, streak.currentStreak]);
 
+  if (!dateKey || !dailyPuzzle) {
+    return (
+      <PageShell className="relative isolate max-w-5xl overflow-hidden pt-10">
+        <MindokuAtmosphere mode="energetic" />
+        <div className="relative z-10 grid min-h-[50vh] place-items-center">
+          <div className="flex items-center gap-3 text-sm text-muted-foreground">
+            <CalendarCheck className="h-4 w-4 text-primary" />
+            Preparing today&apos;s Brain Challenge...
+          </div>
+        </div>
+      </PageShell>
+    );
+  }
+
   if (completedResult && !showResult) {
     return (
       <CompletedDailySummary
         displayDate={displayDate}
+        hasServerDailyResult={hasServerDailyResult}
+        isDebugMode={isDebugMode}
         personalization={personalization}
         leaderboardStatus={leaderboardStatus}
+        onResetLocalDailyTestState={handleResetLocalDailyTestState}
         result={completedResult}
         sessionSaveStatus={sessionSaveStatus}
         streak={streak}
@@ -324,9 +398,26 @@ export function DailyChallenge() {
 
   return (
     <PageShell className="relative isolate max-w-7xl overflow-hidden pb-24 pt-3 lg:pb-4 lg:pt-4">
-      <MindokuAtmosphere mode="energetic" />
+      <MindokuAtmosphere environmentId={selectedEnvironment.id} mode="energetic" />
       <motion.div animate="visible" className="relative z-10" initial="hidden" variants={pageReveal}>
+      {isDebugMode && (
+        <DebugDailyResetCard
+          hasServerDailyResult={hasServerDailyResult}
+          onReset={handleResetLocalDailyTestState}
+        />
+      )}
       <GameCockpitLayout
+        afterKeypad={
+          <motion.div variants={cardReveal}>
+            <PremiumEnvironmentSelector
+              collapsible
+              compact
+              defaultCollapsed
+              isPro={isPro}
+              onUpgrade={() => setIsCoachUpgradeOpen(true)}
+            />
+          </motion.div>
+        }
         assistantRail={
           <motion.div variants={cardReveal}>
             <GameAssistantPanel
@@ -336,6 +427,7 @@ export function DailyChallenge() {
               coachExplanation={coachExplanation}
               difficultyControl={<DailyDifficultyControl difficulty={dailyPuzzle.difficulty} />}
               hasSelectedCell={selectedIndex !== null}
+              isPro={isPro}
               isAiCoachLoading={aiCoachState.isLoading}
               isComplete={isComplete}
               lensCandidates={selectedCandidates}
@@ -391,6 +483,7 @@ export function DailyChallenge() {
             <SudokuBoard
               className="lg:max-w-[min(560px,calc(100vh-12.5rem))] xl:max-w-[min(580px,calc(100vh-12.5rem))]"
               coachExplanation={coachExplanation}
+              environmentId={selectedEnvironment.id}
               tone="daily"
             />
 
@@ -412,7 +505,7 @@ export function DailyChallenge() {
         mistakeEvents={mistakeEvents}
         mistakes={mistakes}
         mode="daily"
-        isPro={personalization?.isPro ?? false}
+        isPro={isPro}
         onExplainMistake={(cellIndex) => {
           const explanationBoard = board.map((value, index) =>
             index === cellIndex ? null : value,
@@ -444,15 +537,21 @@ export function DailyChallenge() {
 
 function CompletedDailySummary({
   displayDate,
+  hasServerDailyResult,
+  isDebugMode,
   personalization,
   leaderboardStatus,
+  onResetLocalDailyTestState,
   result,
   sessionSaveStatus,
   streak,
 }: {
   displayDate: string;
+  hasServerDailyResult: boolean;
+  isDebugMode: boolean;
   personalization: ProfilePersonalization | null;
   leaderboardStatus: DailyResultSaveStatus | null;
+  onResetLocalDailyTestState: () => void;
   result: DailyResult;
   sessionSaveStatus: GameSessionSaveStatus | null;
   streak: DailyStreak;
@@ -476,6 +575,12 @@ function CompletedDailySummary({
   return (
     <PageShell className="relative isolate max-w-5xl overflow-hidden pt-8">
       <MindokuAtmosphere mode="energetic" />
+      {isDebugMode && (
+        <DebugDailyResetCard
+          hasServerDailyResult={hasServerDailyResult}
+          onReset={onResetLocalDailyTestState}
+        />
+      )}
       <motion.section
         animate={{ opacity: 1, y: 0 }}
         className="relative z-10 overflow-hidden rounded-lg border border-warning/25 bg-card/85 shadow-[0_0_80px_rgb(245_158_11_/_0.12)]"
@@ -600,6 +705,33 @@ function DailyDifficultyControl({ difficulty }: { difficulty: SudokuDifficulty }
         <p className="mt-1 text-xs leading-5 text-muted-foreground">
           Daily Challenge uses one shared puzzle for everyone.
         </p>
+      </div>
+    </div>
+  );
+}
+
+function DebugDailyResetCard({
+  hasServerDailyResult,
+  onReset,
+}: {
+  hasServerDailyResult: boolean;
+  onReset: () => void;
+}) {
+  return (
+    <div className="relative z-10 mb-3 rounded-lg border border-warning/25 bg-warning/10 p-3 text-xs leading-5 text-muted-foreground">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <div className="font-medium text-warning">Daily debug mode</div>
+          <p>Reset local Daily completion and streak state for this browser only.</p>
+          {hasServerDailyResult && (
+            <p className="mt-1 text-warning">
+              Supabase daily result still exists; local reset only affects this browser.
+            </p>
+          )}
+        </div>
+        <Button onClick={onReset} size="sm" type="button" variant="outline">
+          Reset local Daily test state
+        </Button>
       </div>
     </div>
   );

@@ -20,6 +20,7 @@ type GameAssistantPanelProps = {
   coachExplanation: CoachExplanation | null;
   difficultyControl: React.ReactNode;
   hasSelectedCell: boolean;
+  isPro?: boolean;
   isAiCoachLoading?: boolean;
   isComplete: boolean;
   lensCandidates: SudokuValue[];
@@ -61,6 +62,7 @@ export function GameAssistantPanel({
   coachExplanation,
   difficultyControl,
   hasSelectedCell,
+  isPro = false,
   isAiCoachLoading,
   isComplete,
   lensCandidates,
@@ -84,14 +86,21 @@ export function GameAssistantPanel({
               <CardTitle className="text-base">{title}</CardTitle>
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 <Badge variant={isComplete ? "success" : "secondary"}>{statusLabel}</Badge>
-                <button
-                  className="inline-flex h-7 items-center gap-1.5 rounded-full border border-border bg-secondary px-2.5 text-xs font-medium text-secondary-foreground transition hover:border-primary/40 hover:bg-primary/10 hover:text-primary"
-                  onClick={() => setIsUpgradeOpen(true)}
-                  type="button"
-                >
-                  <Crown className="h-3.5 w-3.5 shrink-0 text-primary" />
-                  Pro-ready
-                </button>
+                {isPro ? (
+                  <Badge variant="success">
+                    <Crown className="h-3.5 w-3.5" />
+                    Pro unlimited
+                  </Badge>
+                ) : (
+                  <button
+                    className="inline-flex h-7 items-center gap-1.5 rounded-full border border-border bg-secondary px-2.5 text-xs font-medium text-secondary-foreground transition hover:border-primary/40 hover:bg-primary/10 hover:text-primary"
+                    onClick={() => setIsUpgradeOpen(true)}
+                    type="button"
+                  >
+                    <Crown className="h-3.5 w-3.5 shrink-0 text-primary" />
+                    Pro-ready
+                  </button>
+                )}
               </div>
             </div>
           </div>
@@ -136,26 +145,29 @@ export function GameAssistantPanel({
                 aiCoachUsageLabel={aiCoachUsageLabel}
                 explanation={coachExplanation}
                 hasSelectedCell={hasSelectedCell}
+                isPro={isPro}
                 isAiCoachLoading={isAiCoachLoading}
                 isComplete={isComplete}
                 onAskAiCoach={onAskAiCoach}
                 onExplain={onExplain}
                 onUseHint={onUseHint}
               />
-              <button
-                className="w-full rounded-md border border-primary/25 bg-primary/10 p-3 text-left transition hover:bg-primary/15"
-                onClick={() => setIsUpgradeOpen(true)}
-                type="button"
-              >
-                <div className="flex items-center gap-2 text-sm font-medium text-primary">
-                  <Crown className="h-4 w-4" />
-                  3 free AI coaching sessions today
-                </div>
-                <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                  Unlock unlimited coaching with Mindoku Pro, deeper mistake intelligence, and
-                  weekly clarity reports.
-                </p>
-              </button>
+              {!isPro && (
+                <button
+                  className="w-full rounded-md border border-primary/25 bg-primary/10 p-3 text-left transition hover:bg-primary/15"
+                  onClick={() => setIsUpgradeOpen(true)}
+                  type="button"
+                >
+                  <div className="flex items-center gap-2 text-sm font-medium text-primary">
+                    <Crown className="h-4 w-4" />
+                    {aiCoachUsageLabel ?? "3 free AI coaching sessions today"}
+                  </div>
+                  <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                    Unlock unlimited coaching with Mindoku Pro, deeper mistake intelligence, and
+                    weekly clarity reports.
+                  </p>
+                </button>
+              )}
             </div>
           )}
 

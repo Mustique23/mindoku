@@ -37,7 +37,7 @@ export function getAiCoachUsageStatus(isPro: boolean): AiCoachUsageStatus {
       used: 0,
       remaining: Number.POSITIVE_INFINITY,
       limitReached: false,
-      label: "Mindoku Pro unlocks unlimited AI coaching",
+      label: "Pro unlimited coaching",
     };
   }
 

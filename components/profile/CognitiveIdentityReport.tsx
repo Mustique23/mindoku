@@ -43,7 +43,9 @@ export function CognitiveIdentityReport({
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <Badge>Cognitive Identity</Badge>
-              <Badge variant="secondary">Pro preview</Badge>
+              <Badge variant={profile.is_pro ? "success" : "secondary"}>
+                {profile.is_pro ? "Pro active" : "Pro preview"}
+              </Badge>
             </div>
             <h2 className="mt-4 font-display text-3xl font-semibold tracking-normal sm:text-4xl">
               {report.identityName}
@@ -114,19 +116,26 @@ export function CognitiveIdentityReport({
             <div className="rounded-lg border border-primary/25 bg-primary/10 p-4 text-left">
               <div className="flex items-center gap-2 text-sm font-medium text-primary">
                 <Lock className="h-4 w-4" />
-                Pro unlock
+                {profile.is_pro ? "Pro report" : "Pro unlock"}
               </div>
               <h3 className="mt-3 font-display text-xl font-semibold">
-                Adaptive weekly coaching
+                {profile.is_pro ? "Adaptive weekly coaching active" : "Adaptive weekly coaching"}
               </h3>
               <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                This preview uses your saved sessions. Pro later turns it into full weekly reports,
-                deeper mistake intelligence, and plan adjustments.
+                {profile.is_pro
+                  ? "Your saved sessions now feed the full Pro clarity layer: weekly reports, deeper mistake intelligence, and plan adjustments."
+                  : "This preview uses your saved sessions. Pro later turns it into full weekly reports, deeper mistake intelligence, and plan adjustments."}
               </p>
-              <Button className="mt-4 w-full" onClick={onUpgrade} type="button">
-                <Crown className="h-4 w-4" />
-                Preview Pro
-              </Button>
+              {profile.is_pro ? (
+                <Button className="mt-4 w-full" disabled type="button" variant="outline">
+                  Pro active
+                </Button>
+              ) : (
+                <Button className="mt-4 w-full" onClick={onUpgrade} type="button">
+                  <Crown className="h-4 w-4" />
+                  Preview Pro
+                </Button>
+              )}
             </div>
           </div>
 

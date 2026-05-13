@@ -14,6 +14,7 @@ import {
   Flame,
   Gauge,
   Github,
+  Crown,
   Loader2,
   LogOut,
   MapPinned,
@@ -27,6 +28,7 @@ import {
 import { MindokuAtmosphere } from "@/components/atmosphere/MindokuAtmosphere";
 import { formatTime } from "@/components/game/GameTimer";
 import { UpgradeModal } from "@/components/marketing/UpgradeModal";
+import { PremiumEnvironmentSelector } from "@/components/premium/PremiumEnvironmentSelector";
 import { CognitiveIdentityReport } from "@/components/profile/CognitiveIdentityReport";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -40,6 +42,7 @@ import { cardReveal, pageReveal } from "@/lib/motion/presets";
 import { createSupabaseBrowserClient, getSupabaseSetupMessage } from "@/lib/supabase/client";
 import {
   cityOptions,
+  isCompleteProfile,
   isCityOption,
   type MindokuProfile,
   type ProfileFormValues,
@@ -111,22 +114,22 @@ export function ProfileExperience() {
       const typedProfile = data as MindokuProfile | null;
       const savedCity = typedProfile?.city ?? "";
       const savedCityIsPreset = isCityOption(savedCity) && savedCity !== "Other";
+      const hasPostAuth = new URLSearchParams(window.location.search).get("post_auth") === "1";
+      const hasCompleteIdentity = isCompleteProfile(typedProfile);
 
       setProfile(typedProfile);
       if (
-        typedProfile &&
-        !typedProfile.onboarding_completed &&
-        typeof window !== "undefined" &&
-        new URLSearchParams(window.location.search).get("post_auth") === "1"
+        hasCompleteIdentity &&
+        !typedProfile?.onboarding_completed &&
+        hasPostAuth
       ) {
         router.replace("/onboarding");
         return;
       }
 
       if (
-        typedProfile?.onboarding_completed &&
-        typeof window !== "undefined" &&
-        new URLSearchParams(window.location.search).get("post_auth") === "1"
+        hasPostAuth &&
+        (typedProfile?.onboarding_completed || !hasCompleteIdentity)
       ) {
         window.history.replaceState(null, "", window.location.pathname);
       }
@@ -140,7 +143,7 @@ export function ProfileExperience() {
       setFormValues(
         typedProfile
           ? {
-              username: typedProfile.username,
+              username: typedProfile.username ?? "",
               city: savedCityIsPreset ? savedCity : "Other",
               customCity: savedCityIsPreset ? "" : savedCity,
             }
@@ -264,7 +267,6 @@ export function ProfileExperience() {
       return;
     }
 
-    await loadProfile(session.user.id);
     setIsSaving(false);
     router.push("/onboarding");
   }
@@ -376,7 +378,7 @@ export function ProfileExperience() {
     );
   }
 
-  if (!profile) {
+  if (!isCompleteProfile(profile)) {
     return (
       <PageShell className="relative isolate max-w-5xl overflow-hidden pt-10">
         <MindokuAtmosphere mode="profile" />
@@ -404,7 +406,8 @@ export function ProfileExperience() {
     );
   }
 
-  const trainingStats = getTrainingStats(gameSessions, profile.streak_days);
+  const activeProfile = profile as MindokuProfile;
+  const trainingStats = getTrainingStats(gameSessions, activeProfile.streak_days);
 
   return (
     <PageShell className="relative isolate max-w-7xl overflow-hidden pt-8">
@@ -414,7 +417,7 @@ export function ProfileExperience() {
         <div>
           <Badge>Training Profile</Badge>
           <h1 className="mt-4 font-display text-3xl font-semibold tracking-normal sm:text-5xl">
-            {profile.username}
+            {activeProfile.username}
           </h1>
           <p className="mt-3 max-w-2xl text-sm leading-6 text-muted-foreground sm:text-base">
             Training history, clarity record, and your focus pattern in one quiet place.
@@ -427,13 +430,24 @@ export function ProfileExperience() {
         </Button>
       </motion.section>
 
+      <motion.div className="mb-4 grid gap-4 lg:grid-cols-[340px_minmax(0,1fr)]" variants={cardReveal}>
+        <PlanStatusPanel
+          isPro={activeProfile.is_pro}
+          onUpgrade={() => setIsUpgradeOpen(true)}
+        />
+        <PremiumEnvironmentSelector
+          isPro={activeProfile.is_pro}
+          onUpgrade={() => setIsUpgradeOpen(true)}
+        />
+      </motion.div>
+
       <motion.div variants={cardReveal}>
-        <PersonalizationPanel profile={profile} />
+        <PersonalizationPanel profile={activeProfile} />
       </motion.div>
       <motion.div className="mb-4" variants={cardReveal}>
         <CognitiveIdentityReport
           onUpgrade={() => setIsUpgradeOpen(true)}
-          profile={profile}
+          profile={activeProfile}
           sessions={gameSessions}
         />
       </motion.div>
@@ -446,7 +460,7 @@ export function ProfileExperience() {
           </div>
         </div>
       ) : gameSessions.length === 0 ? (
-        <TrainingEmptyState city={profile.city} isPro={profile.is_pro} />
+        <TrainingEmptyState city={activeProfile.city} isPro={activeProfile.is_pro} />
       ) : (
         <motion.section className="grid gap-4" variants={cardReveal}>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -509,11 +523,11 @@ export function ProfileExperience() {
                     }
                   />
                   <FocusPatternRow icon={Sparkles} label="Most played difficulty" value={trainingStats.mostPlayedDifficulty} />
-                  <FocusPatternRow icon={MapPinned} label="Current city" value={profile.city} />
+                  <FocusPatternRow icon={MapPinned} label="Current city" value={activeProfile.city} />
                   <FocusPatternRow
                     icon={ShieldCheck}
                     label="Plan"
-                    value={profile.focus_plan ?? (profile.is_pro ? "Pro clarity" : "Free training")}
+                    value={activeProfile.focus_plan ?? (activeProfile.is_pro ? "Pro clarity" : "Free training")}
                   />
                 </div>
               </CardContent>
@@ -531,7 +545,7 @@ export function ProfileExperience() {
                     The quiet log behind your sharper decisions.
                   </p>
                 </div>
-                <Badge variant="secondary">{profile.city}</Badge>
+                <Badge variant="secondary">{activeProfile.city}</Badge>
               </div>
 
               <div className="mt-5 grid gap-2">
@@ -648,6 +662,47 @@ function PersonalizationPanel({ profile }: { profile: MindokuProfile }) {
             value={profile.distraction_window ?? "After scrolling"}
           />
         </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function PlanStatusPanel({
+  isPro,
+  onUpgrade,
+}: {
+  isPro: boolean;
+  onUpgrade: () => void;
+}) {
+  return (
+    <Card className={cn("overflow-hidden", isPro && "border-success/30 bg-success/10")}>
+      <CardContent className="grid h-full content-between gap-6 p-5">
+        <div>
+          <div className="grid h-10 w-10 place-items-center rounded-md bg-primary/10 text-primary">
+            <Crown className="h-5 w-5" />
+          </div>
+          <Badge className="mt-4" variant={isPro ? "success" : "secondary"}>
+            Plan: {isPro ? "Pro" : "Free"}
+          </Badge>
+          <h2 className="mt-3 font-display text-2xl font-semibold tracking-normal">
+            {isPro ? "Your Pro layer is active." : "Unlock the deeper training layer."}
+          </h2>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">
+            {isPro
+              ? "Unlimited AI Coach, deeper reports, and premium focus environments are available."
+              : "Pro adds unlimited AI Coach, weekly clarity reports, mistake intelligence, and premium focus environments."}
+          </p>
+        </div>
+        {isPro ? (
+          <Button disabled type="button" variant="outline">
+            Manage billing soon
+          </Button>
+        ) : (
+          <Button onClick={onUpgrade} type="button">
+            <Crown className="h-4 w-4" />
+            Upgrade to Pro
+          </Button>
+        )}
       </CardContent>
     </Card>
   );
@@ -903,7 +958,7 @@ function TrainingEmptyState({ city, isPro }: { city: string; isPro: boolean }) {
             {city} is ready for your City Leaderboard once your first session is saved.
           </p>
           <div className="mt-5 rounded-md border border-border/70 bg-secondary/30 p-3 text-xs leading-5 text-muted-foreground">
-            Plan: {isPro ? "Pro clarity" : "Free training"}
+            Plan: {isPro ? "Pro" : "Free"}
           </div>
         </CardContent>
       </Card>

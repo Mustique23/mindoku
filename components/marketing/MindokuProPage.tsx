@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import {
   ArrowRight,
@@ -25,11 +25,13 @@ import {
 
 import { MindokuAtmosphere } from "@/components/atmosphere/MindokuAtmosphere";
 import { UpgradeModal } from "@/components/marketing/UpgradeModal";
+import { PremiumEnvironmentSelector } from "@/components/premium/PremiumEnvironmentSelector";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { PageShell } from "@/components/ui/shell";
 import { cardReveal, pageReveal } from "@/lib/motion/presets";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
 const freeFeatures = [
@@ -65,6 +67,44 @@ const recommendedPlans = [
 
 export function MindokuProPage() {
   const [isUpgradeOpen, setIsUpgradeOpen] = useState(false);
+  const [upgradeInitialView, setUpgradeInitialView] = useState<"regular" | "founder">("regular");
+  const [isPro, setIsPro] = useState(false);
+  const supabase = useMemo(() => createSupabaseBrowserClient(), []);
+
+  useEffect(() => {
+    if (!supabase) {
+      return;
+    }
+
+    let isMounted = true;
+
+    const client = supabase;
+
+    async function loadProStatus() {
+      const { data: sessionData } = await client.auth.getSession();
+      const userId = sessionData.session?.user.id;
+
+      if (!userId) {
+        return;
+      }
+
+      const { data } = await client
+        .from("profiles")
+        .select("is_pro")
+        .eq("id", userId)
+        .maybeSingle<{ is_pro: boolean | null }>();
+
+      if (isMounted) {
+        setIsPro(data?.is_pro ?? false);
+      }
+    }
+
+    void loadProStatus();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [supabase]);
 
   return (
     <PageShell className="relative isolate max-w-7xl overflow-hidden pb-24 pt-8">
@@ -84,10 +124,19 @@ export function MindokuProPage() {
             coaching, mistake intelligence, focus plans, and weekly clarity reports.
           </p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-            <Button onClick={() => setIsUpgradeOpen(true)} size="lg" type="button">
-              <Crown className="h-4 w-4" />
-              Upgrade to Pro
-            </Button>
+            {isPro ? (
+              <Button asChild size="lg" variant="secondary">
+                <Link href="/profile">
+                  <Crown className="h-4 w-4" />
+                  Pro active
+                </Link>
+              </Button>
+              ) : (
+                <Button onClick={() => openUpgradeModal("regular")} size="lg" type="button">
+                  <Crown className="h-4 w-4" />
+                  Upgrade to Pro
+                </Button>
+            )}
             <Button asChild size="lg" variant="outline">
               <Link href="/daily">
                 Start with Free
@@ -103,7 +152,7 @@ export function MindokuProPage() {
           </div>
         </div>
 
-        <HeroSystemCard onUpgrade={() => setIsUpgradeOpen(true)} />
+        <HeroSystemCard onUpgrade={() => openUpgradeModal("regular")} />
       </motion.section>
 
       <motion.section className="grid gap-4 py-8 lg:grid-cols-[0.82fr_1.18fr] lg:items-stretch" variants={cardReveal}>
@@ -115,12 +164,20 @@ export function MindokuProPage() {
           tone="free"
         />
         <PlanColumn
-          description="Pro helps you understand the pattern behind your focus, mistakes, and progress."
+          description="Pro helps you understand the pattern behind your focus, mistakes, and progress. Regular price: $5/month. Limited founder offer: $2/month."
           features={proFeatures}
           icon={Crown}
           title="Pro"
           tone="pro"
-          onUpgrade={() => setIsUpgradeOpen(true)}
+          isActive={isPro}
+          onUpgrade={() => openUpgradeModal("regular")}
+        />
+      </motion.section>
+
+      <motion.section className="py-8" variants={cardReveal}>
+        <PremiumEnvironmentSelector
+          isPro={isPro}
+          onUpgrade={() => openUpgradeModal("regular")}
         />
       </motion.section>
 
@@ -189,24 +246,35 @@ export function MindokuProPage() {
         <div className="overflow-hidden rounded-lg border border-primary/25 bg-card shadow-[0_0_90px_rgb(129_140_248_/_0.12)]">
           <div className="grid gap-6 border-b border-border/70 bg-secondary/25 p-6 sm:p-8 lg:grid-cols-[1fr_300px] lg:items-center">
             <div>
-              <Badge>Stripe-ready demo</Badge>
+              <Badge>{isPro ? "Pro active" : "Limited founder offer"}</Badge>
               <h2 className="mt-4 font-display text-3xl font-semibold tracking-normal sm:text-5xl">
                 Replace one restless habit with a clearer ritual.
               </h2>
               <p className="mt-3 max-w-2xl text-sm leading-6 text-muted-foreground sm:text-base">
-                Mindoku Pro is designed as the paid layer for personalization, reports, coaching,
-                and focus plans. Payment is intentionally demo-ready until Stripe checkout is wired.
+                Mindoku Pro is the paid layer for personalization, reports, coaching, and focus
+                environments. Checkout is real when Stripe prices are configured.
               </p>
             </div>
-            <div className="rounded-lg border border-primary/25 bg-primary/10 p-5">
+            <div className="rounded-lg border border-warning/30 bg-warning/10 p-5">
               <div className="text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">
-                Pro concept
+                Founder pricing
               </div>
-              <div className="mt-2 font-display text-5xl font-semibold text-primary">$8</div>
-              <div className="mt-1 text-sm text-muted-foreground">per month, checkout-ready</div>
-              <Button className="mt-5 w-full" onClick={() => setIsUpgradeOpen(true)} type="button">
-                Upgrade to Pro
-              </Button>
+              <div className="mt-2 flex items-end gap-3">
+                <span className="font-display text-2xl font-semibold text-muted-foreground line-through">
+                  $5
+                </span>
+                <span className="font-display text-5xl font-semibold text-warning">$2</span>
+              </div>
+              <div className="mt-1 text-sm text-muted-foreground">per month, limited offer</div>
+              {isPro ? (
+                <Button asChild className="mt-5 w-full" variant="secondary">
+                  <Link href="/profile">Pro active</Link>
+                </Button>
+              ) : (
+                <Button className="mt-5 w-full" onClick={() => openUpgradeModal("founder")} type="button">
+                  Claim founder offer
+                </Button>
+              )}
             </div>
           </div>
         </div>
@@ -214,12 +282,18 @@ export function MindokuProPage() {
       </motion.div>
 
       <UpgradeModal
+        initialView={upgradeInitialView}
         isOpen={isUpgradeOpen}
         onClose={() => setIsUpgradeOpen(false)}
         source="pro-page"
       />
     </PageShell>
   );
+
+  function openUpgradeModal(initialView: "regular" | "founder") {
+    setUpgradeInitialView(initialView);
+    setIsUpgradeOpen(true);
+  }
 }
 
 function IdentitySignal({
@@ -312,6 +386,7 @@ function PlanColumn({
   description,
   features,
   icon: Icon,
+  isActive = false,
   onUpgrade,
   title,
   tone,
@@ -319,6 +394,7 @@ function PlanColumn({
   description: string;
   features: string[];
   icon: typeof Brain;
+  isActive?: boolean;
   onUpgrade?: () => void;
   title: string;
   tone: "free" | "pro";
@@ -339,7 +415,7 @@ function PlanColumn({
               </div>
               <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">{description}</p>
             </div>
-            {isPro && <Badge variant="success">Recommended</Badge>}
+            {isPro && <Badge variant="success">{isActive ? "Active" : "Recommended"}</Badge>}
           </div>
         </div>
         <div className="grid gap-3 p-5">
@@ -353,9 +429,14 @@ function PlanColumn({
               <span className={isPro ? "text-foreground" : "text-muted-foreground"}>{feature}</span>
             </div>
           ))}
-          {isPro && (
+          {isPro && !isActive && (
             <Button className="mt-3" onClick={onUpgrade} type="button">
               Upgrade to Pro
+            </Button>
+          )}
+          {isPro && isActive && (
+            <Button asChild className="mt-3" variant="secondary">
+              <Link href="/profile">Pro active</Link>
             </Button>
           )}
         </div>

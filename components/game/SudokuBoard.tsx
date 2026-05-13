@@ -4,6 +4,7 @@ import { useEffect, useMemo } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 
 import { SudokuCell } from "@/components/game/SudokuCell";
+import { getPremiumEnvironmentById, type PremiumEnvironmentId } from "@/lib/premium/environments";
 import type { CoachExplanation } from "@/lib/sudoku/coach";
 import type { SudokuValue } from "@/lib/sudoku/puzzles";
 import { getBoxStart, getColumn, getConflictingIndexes, getRow } from "@/lib/sudoku/validator";
@@ -13,10 +14,12 @@ import { useGameStore } from "@/store/gameStore";
 export function SudokuBoard({
   className,
   coachExplanation,
+  environmentId = "classic",
   tone = "focus",
 }: {
   className?: string;
   coachExplanation?: CoachExplanation | null;
+  environmentId?: PremiumEnvironmentId;
   tone?: "daily" | "focus";
 }) {
   const {
@@ -32,6 +35,7 @@ export function SudokuBoard({
     clearCell,
   } = useGameStore();
   const reduceMotion = useReducedMotion();
+  const environment = getPremiumEnvironmentById(environmentId);
 
   const conflicts = useMemo(() => getConflictingIndexes(board), [board]);
   const selectedValue = selectedIndex === null ? null : board[selectedIndex];
@@ -95,6 +99,7 @@ export function SudokuBoard({
       }
       className={cn(
         "grid aspect-square w-full max-w-[min(92vw,620px)] grid-cols-9 overflow-hidden rounded-lg border border-primary/35 bg-card shadow-glow transition-shadow",
+        environment.boardClass,
         isComplete && "border-success/50",
         className,
       )}

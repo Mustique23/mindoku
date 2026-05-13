@@ -27,7 +27,7 @@ export function GameControls({
     <div className="grid grid-cols-2 gap-2">
       {showNewPuzzle && (
         <motion.div className="col-span-2" whileTap={reduceMotion ? undefined : softTap}>
-          <Button className="w-full" onClick={handleNewPuzzle} type="button">
+          <Button className="w-full" onClick={() => handleNewPuzzle()} type="button">
             <RefreshCw className="h-4 w-4" />
             New Puzzle
           </Button>

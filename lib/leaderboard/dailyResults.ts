@@ -117,3 +117,33 @@ export async function saveDailyResultToSupabase(
     message: "Saved to today's leaderboard.",
   };
 }
+
+export async function hasDailyResultInSupabase(date: string): Promise<boolean> {
+  const supabase = createSupabaseBrowserClient();
+
+  if (!supabase) {
+    return false;
+  }
+
+  const {
+    data: { user },
+    error: userError,
+  } = await supabase.auth.getUser();
+
+  if (userError || !user) {
+    return false;
+  }
+
+  const { data, error } = await supabase
+    .from("daily_results")
+    .select("id")
+    .eq("user_id", user.id)
+    .eq("challenge_date", date)
+    .maybeSingle<{ id: string }>();
+
+  if (error) {
+    return false;
+  }
+
+  return Boolean(data);
+}

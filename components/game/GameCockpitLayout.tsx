@@ -2,11 +2,13 @@ import type { ReactNode } from "react";
 
 export function GameCockpitLayout({
   assistantRail,
+  afterKeypad,
   boardPane,
   completionPanel,
   desktopKeypad,
 }: {
   assistantRail: ReactNode;
+  afterKeypad?: ReactNode;
   boardPane: ReactNode;
   completionPanel?: ReactNode;
   desktopKeypad?: ReactNode;
@@ -25,6 +27,8 @@ export function GameCockpitLayout({
             {desktopKeypad}
           </div>
         )}
+
+        {afterKeypad}
 
         {completionPanel}
       </aside>

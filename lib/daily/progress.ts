@@ -73,6 +73,23 @@ export function saveDailyResult(result: DailyResult) {
   return streak;
 }
 
+export function clearLocalDailyTestState(date: string) {
+  if (typeof window === "undefined") {
+    return;
+  }
+
+  const results = getDailyResults();
+  delete results[date];
+
+  if (Object.keys(results).length > 0) {
+    window.localStorage.setItem(resultsKey, JSON.stringify(results));
+  } else {
+    window.localStorage.removeItem(resultsKey);
+  }
+
+  window.localStorage.removeItem(streakKey);
+}
+
 function updateDailyStreak(date: string, alreadyCompletedToday: boolean): DailyStreak {
   const current = getDailyStreak();
 

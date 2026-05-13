@@ -79,7 +79,7 @@ type GameState = {
   restoreGameProgress: (progress: RestorableGameProgress) => void;
   setMode: (mode: GameMode) => void;
   setDifficulty: (difficulty: SudokuDifficulty) => void;
-  startNewPuzzle: () => void;
+  startNewPuzzle: (difficulty?: SudokuDifficulty) => void;
   selectCell: (index: number) => void;
   placeNumber: (value: SudokuValue) => void;
   clearCell: () => void;
@@ -272,9 +272,13 @@ export const useGameStore = create<GameState>((set) => ({
 
   setDifficulty: (difficulty) => set({ selectedDifficulty: difficulty }),
 
-  startNewPuzzle: () =>
+  startNewPuzzle: (difficulty) =>
     set((state) => ({
-      ...createGameState(generateSudokuPuzzle(state.selectedDifficulty), state.selectedDifficulty, true),
+      ...createGameState(
+        generateSudokuPuzzle(difficulty ?? state.selectedDifficulty),
+        difficulty ?? state.selectedDifficulty,
+        true,
+      ),
       mode: state.mode,
     })),
 

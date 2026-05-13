@@ -26,4 +26,4 @@ components.
 
 If `ANTHROPIC_API_KEY` is missing or Claude is unavailable, Mindoku keeps showing the deterministic
 coach explanation and displays a friendly fallback message. Free users get 3 AI coaching sessions
-per local day via `localStorage`; a future real Pro subscription can replace the demo gating.
+per local day; Pro users with `profiles.is_pro = true` get unlimited AI coaching.

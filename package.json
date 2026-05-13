@@ -21,6 +21,7 @@
     "next": "latest",
     "react": "latest",
     "react-dom": "latest",
+    "stripe": "^22.1.1",
     "sudoku-gen": "^1.0.2",
     "tailwind-merge": "^2.6.0",
     "zustand": "^5.0.8"

@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 
 import { AppShell } from "@/components/layout/app-shell";
-import { ThemeScript } from "@/components/layout/theme-script";
 
 import "./globals.css";
 
@@ -15,7 +14,6 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="en" suppressHydrationWarning>
       <body>
-        <ThemeScript />
         <AppShell>{children}</AppShell>
       </body>
     </html>

@@ -93,9 +93,10 @@ const metricItem: Variants = {
 };
 
 const modalViewportStyle = {
-  "--result-modal-padding-top": "max(clamp(1rem, 2.5vh, 1.5rem), env(safe-area-inset-top))",
+  "--result-modal-padding-top":
+    "max(calc(4rem + clamp(0.75rem, 2vh, 1.25rem)), calc(env(safe-area-inset-top) + 4rem))",
   "--result-modal-padding-bottom":
-    "max(clamp(1rem, 2.5vh, 1.5rem), env(safe-area-inset-bottom))",
+    "max(clamp(1rem, 2vh, 1.25rem), env(safe-area-inset-bottom))",
   paddingTop: "var(--result-modal-padding-top)",
   paddingBottom: "var(--result-modal-padding-bottom)",
 } as CSSProperties;
@@ -293,7 +294,7 @@ export function GameResultModal({
       animate={{ opacity: 1 }}
       aria-label="Puzzle completion result"
       aria-modal="true"
-      className="fixed inset-0 z-[900] grid place-items-center overflow-hidden overscroll-contain bg-background/84 px-3 backdrop-blur-xl sm:px-6"
+      className="fixed inset-0 z-[900] flex items-start justify-center overflow-y-auto overscroll-contain bg-background/84 px-3 backdrop-blur-xl sm:px-6"
       initial={{ opacity: 0 }}
       role="dialog"
       style={modalViewportStyle}
@@ -301,8 +302,8 @@ export function GameResultModal({
     >
       <motion.div
         animate={{ opacity: 1, scale: 1, y: 0 }}
-          className={cn(
-            "relative z-[901] flex w-full max-w-4xl flex-col overflow-hidden rounded-lg border border-primary/25 bg-card shadow-[0_0_80px_rgb(129_140_248_/_0.16)]",
+        className={cn(
+          "relative z-[901] flex w-full max-w-4xl shrink-0 flex-col overflow-hidden rounded-lg border border-primary/25 bg-card shadow-[0_0_80px_rgb(129_140_248_/_0.16)]",
           isDaily && "border-warning/25 shadow-[0_0_90px_rgb(245_158_11_/_0.12)]",
         )}
         initial={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.975 }}
@@ -422,6 +423,7 @@ export function GameResultModal({
               }
               aiCoachUsageLabel={aiCoachUsageLabel}
               explanation={activeMistakeExplanation.explanation}
+              isPro={isPro}
               isAiCoachLoading={
                 mistakeAiCoachState.eventId === activeMistakeExplanation.event.id &&
                 mistakeAiCoachState.isLoading
@@ -775,6 +777,7 @@ function MistakeExplanation({
   aiCoachUsageLabel,
   event,
   explanation,
+  isPro,
   isAiCoachLoading,
   onAskAiCoach,
   onBack,
@@ -784,6 +787,7 @@ function MistakeExplanation({
   aiCoachUsageLabel: string;
   event: MistakeEvent;
   explanation: CoachExplanation;
+  isPro: boolean;
   isAiCoachLoading: boolean;
   onAskAiCoach: () => void;
   onBack: () => void;
@@ -843,7 +847,9 @@ function MistakeExplanation({
               Ask for a calmer read on why this mistake happened and what to scan next.
             </p>
             <p className="mt-2 text-xs leading-5 text-muted-foreground">
-              {aiCoachUsageLabel}. Unlock unlimited coaching with Mindoku Pro.
+              {isPro
+                ? aiCoachUsageLabel
+                : `${aiCoachUsageLabel}. Unlock unlimited coaching with Mindoku Pro.`}
             </p>
           </div>
           <Button disabled={isAiCoachLoading} onClick={onAskAiCoach} type="button" variant="secondary">

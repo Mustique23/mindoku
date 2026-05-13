@@ -12,6 +12,7 @@ import { GameResultModal } from "@/components/game/GameResultModal";
 import { formatTime, GameTimer } from "@/components/game/GameTimer";
 import { GameStatusBar } from "@/components/game/GameStatusBar";
 import { NumberPad } from "@/components/game/NumberPad";
+import { PremiumEnvironmentSelector } from "@/components/premium/PremiumEnvironmentSelector";
 import { SudokuBoard } from "@/components/game/SudokuBoard";
 import { UpgradeModal } from "@/components/marketing/UpgradeModal";
 import { Badge } from "@/components/ui/badge";
@@ -37,6 +38,7 @@ import {
 } from "@/lib/sudoku/puzzles";
 import { getDailyStreak } from "@/lib/daily/progress";
 import { cardReveal, pageReveal } from "@/lib/motion/presets";
+import { usePremiumEnvironment } from "@/lib/premium/usePremiumEnvironment";
 import { calculateBrainScore } from "@/lib/scoring/brainScore";
 import {
   saveGameSessionToSupabase,
@@ -70,7 +72,6 @@ export function PlayGame() {
     restoreGameProgress,
     resetGame,
     setMode,
-    setDifficulty,
     startNewPuzzle,
     selectCell,
     useHint,
@@ -85,6 +86,7 @@ export function PlayGame() {
   const [savedProgressToResume, setSavedProgressToResume] = useState<SavedPlayProgress | null>(null);
   const [restoredMessage, setRestoredMessage] = useState<string | null>(null);
   const [sessionSaveStatus, setSessionSaveStatus] = useState<GameSessionSaveStatus | null>(null);
+  const [pendingDifficulty, setPendingDifficulty] = useState<SudokuDifficulty | null>(null);
   const [personalization, setPersonalization] = useState<ProfilePersonalization | null>(null);
   const [aiCoachState, setAiCoachState] = useState<{
     error: string | null;
@@ -152,6 +154,8 @@ export function PlayGame() {
     correctPlacements,
   });
   const streak = isComplete && typeof window !== "undefined" ? getDailyStreak().currentStreak : 0;
+  const isPro = personalization?.isPro ?? false;
+  const { selectedEnvironment } = usePremiumEnvironment(isPro);
   const aiCoachUsageLabel = personalization?.isPro
     ? getAiCoachUsageStatus(true).label
     : aiCoachUsage.label;
@@ -233,7 +237,7 @@ export function PlayGame() {
     result.xpGained,
   ]);
 
-  function handleNewPuzzle() {
+  function clearPlaySessionUiState() {
     clearSavedPlayProgress();
     hasSavedSession.current = false;
     setSavedProgressToResume(null);
@@ -241,7 +245,40 @@ export function PlayGame() {
     setSessionSaveStatus(null);
     setCoachState(null);
     setAiCoachState({ error: null, isLoading: false, message: null });
-    startNewPuzzle();
+  }
+
+  function handleNewPuzzle(difficulty = selectedDifficulty) {
+    clearPlaySessionUiState();
+    startNewPuzzle(difficulty);
+  }
+
+  function handleDifficultySelect(difficulty: SudokuDifficulty) {
+    if (difficulty === selectedDifficulty && currentPuzzle.difficulty === difficulty) {
+      return;
+    }
+
+    const hasProgress =
+      !isComplete && hasMeaningfulPlayProgress(board, notes, givenCells, mistakes, hintsUsed);
+
+    if (hasProgress) {
+      setPendingDifficulty(difficulty);
+      return;
+    }
+
+    handleNewPuzzle(difficulty);
+  }
+
+  function confirmDifficultySwitch() {
+    if (!pendingDifficulty) {
+      return;
+    }
+
+    handleNewPuzzle(pendingDifficulty);
+    setPendingDifficulty(null);
+  }
+
+  function cancelDifficultySwitch() {
+    setPendingDifficulty(null);
   }
 
   function handleResumeSavedProgress() {
@@ -347,9 +384,20 @@ export function PlayGame() {
 
   return (
     <PageShell className="relative isolate max-w-7xl overflow-hidden pb-24 pt-3 lg:pb-4 lg:pt-4">
-      <MindokuAtmosphere mode="calm" />
+      <MindokuAtmosphere environmentId={selectedEnvironment.id} mode="calm" />
       <motion.div animate="visible" className="relative z-10" initial="hidden" variants={pageReveal}>
         <GameCockpitLayout
+          afterKeypad={
+            <motion.div variants={cardReveal}>
+              <PremiumEnvironmentSelector
+                collapsible
+                compact
+                defaultCollapsed
+                isPro={isPro}
+                onUpgrade={() => setIsCoachUpgradeOpen(true)}
+              />
+            </motion.div>
+          }
           assistantRail={
             <motion.div variants={cardReveal}>
               <GameAssistantPanel
@@ -360,10 +408,11 @@ export function PlayGame() {
                 difficultyControl={
                   <DifficultySelector
                     selectedDifficulty={selectedDifficulty}
-                    setDifficulty={setDifficulty}
+                    onSelectDifficulty={handleDifficultySelect}
                   />
                 }
                 hasSelectedCell={selectedIndex !== null}
+                isPro={isPro}
                 isComplete={isComplete}
                 lensCandidates={selectedCandidates}
                 lensMessage={
@@ -426,6 +475,7 @@ export function PlayGame() {
               <SudokuBoard
                 className="lg:max-w-[min(560px,calc(100vh-12.5rem))] xl:max-w-[min(580px,calc(100vh-12.5rem))]"
                 coachExplanation={coachExplanation}
+                environmentId={selectedEnvironment.id}
                 tone="focus"
               />
 
@@ -468,7 +518,7 @@ export function PlayGame() {
         mistakeEvents={mistakeEvents}
         mistakes={mistakes}
         mode="play"
-        isPro={personalization?.isPro ?? false}
+        isPro={isPro}
         onExplainMistake={(cellIndex) => {
           const explanationBoard = board.map((value, index) =>
             index === cellIndex ? null : value,
@@ -494,16 +544,21 @@ export function PlayGame() {
         onClose={() => setIsCoachUpgradeOpen(false)}
         source="coach"
       />
+      <DifficultySwitchDialog
+        difficulty={pendingDifficulty}
+        onCancel={cancelDifficultySwitch}
+        onConfirm={confirmDifficultySwitch}
+      />
     </PageShell>
   );
 }
 
 function DifficultySelector({
+  onSelectDifficulty,
   selectedDifficulty,
-  setDifficulty,
 }: {
+  onSelectDifficulty: (difficulty: SudokuDifficulty) => void;
   selectedDifficulty: SudokuDifficulty;
-  setDifficulty: (difficulty: SudokuDifficulty) => void;
 }) {
   return (
     <div>
@@ -519,13 +574,56 @@ function DifficultySelector({
                 isSelected && "bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground",
               )}
               key={difficulty}
-              onClick={() => setDifficulty(difficulty)}
+              onClick={() => onSelectDifficulty(difficulty)}
               type="button"
             >
               {getDifficultyLabel(difficulty)}
             </button>
           );
         })}
+      </div>
+    </div>
+  );
+}
+
+function DifficultySwitchDialog({
+  difficulty,
+  onCancel,
+  onConfirm,
+}: {
+  difficulty: SudokuDifficulty | null;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  if (!difficulty) {
+    return null;
+  }
+
+  return (
+    <div
+      aria-label="Confirm new puzzle"
+      aria-modal="true"
+      className="fixed inset-0 z-[950] grid place-items-center bg-background/80 px-4 backdrop-blur-xl"
+      role="dialog"
+    >
+      <div className="w-full max-w-md rounded-lg border border-warning/30 bg-card p-5 shadow-[0_0_70px_rgb(245_158_11_/_0.12)]">
+        <Badge className="border-warning/30 bg-warning/10 text-warning" variant="secondary">
+          New puzzle
+        </Badge>
+        <h2 className="mt-4 font-display text-2xl font-semibold tracking-normal">
+          Start a new {getDifficultyLabel(difficulty)} puzzle?
+        </h2>
+        <p className="mt-2 text-sm leading-6 text-muted-foreground">
+          Current progress will be lost.
+        </p>
+        <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-end">
+          <Button onClick={onCancel} type="button" variant="outline">
+            Keep current puzzle
+          </Button>
+          <Button onClick={onConfirm} type="button">
+            Start new puzzle
+          </Button>
+        </div>
       </div>
     </div>
   );
