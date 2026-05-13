@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import { motion } from "framer-motion";
 import { Brain, Check, Crown, Sparkles, X } from "lucide-react";
@@ -21,6 +22,24 @@ const sourceCopy = {
 };
 
 export function UpgradeModal({ isOpen, onClose, source = "pro-page" }: UpgradeModalProps) {
+  useEffect(() => {
+    if (!isOpen) {
+      return;
+    }
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        onClose();
+      }
+    };
+
+    document.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isOpen, onClose]);
+
   if (!isOpen || typeof document === "undefined") {
     return null;
   }
@@ -30,14 +49,14 @@ export function UpgradeModal({ isOpen, onClose, source = "pro-page" }: UpgradeMo
       animate={{ opacity: 1 }}
       aria-label="Upgrade to Mindoku Pro"
       aria-modal="true"
-      className="fixed inset-0 z-[1000] grid place-items-center overflow-y-auto bg-background/86 px-4 py-6 backdrop-blur-xl"
+      className="fixed inset-0 z-[1000] flex items-start justify-center overflow-hidden bg-background/86 px-3 py-4 backdrop-blur-xl sm:px-4 sm:py-6"
       initial={{ opacity: 0 }}
       role="dialog"
       transition={{ duration: 0.18, ease: "easeOut" }}
     >
       <motion.div
         animate={{ opacity: 1, scale: 1, y: 0 }}
-        className="relative z-[1001] w-full max-w-2xl overflow-hidden rounded-lg border border-primary/25 bg-card shadow-[0_0_90px_rgb(129_140_248_/_0.18)]"
+        className="relative z-[1001] max-h-[calc(100dvh-2rem)] w-full max-w-2xl overflow-y-auto rounded-lg border border-primary/25 bg-card shadow-[0_0_90px_rgb(129_140_248_/_0.18)] sm:max-h-[calc(100dvh-3rem)]"
         initial={{ opacity: 0, scale: 0.975, y: 16 }}
         transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
       >

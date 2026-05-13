@@ -173,14 +173,14 @@ export function GameResultModal({
       animate={{ opacity: 1 }}
       aria-label="Puzzle completion result"
       aria-modal="true"
-      className="fixed inset-0 z-50 flex items-start justify-center overflow-hidden bg-background/84 px-3 py-4 backdrop-blur-xl sm:px-6 sm:py-6"
+      className="fixed inset-0 z-[900] flex items-start justify-center overflow-hidden bg-background/84 px-3 py-4 backdrop-blur-xl sm:px-6 sm:py-6"
       initial={{ opacity: 0 }}
       role="dialog"
       transition={{ duration: 0.22, ease: "easeOut" }}
     >
       <motion.div
         animate={{ opacity: 1, scale: 1, y: 0 }}
-        className="relative flex max-h-[calc(100dvh-2rem)] w-full max-w-4xl flex-col overflow-hidden rounded-lg border border-primary/25 bg-card shadow-[0_0_80px_rgb(129_140_248_/_0.16)] sm:max-h-[calc(100dvh-3rem)]"
+        className="relative z-[901] flex max-h-[calc(100dvh-2rem)] w-full max-w-4xl flex-col overflow-hidden rounded-lg border border-primary/25 bg-card shadow-[0_0_80px_rgb(129_140_248_/_0.16)] sm:max-h-[calc(100dvh-3rem)]"
         initial={{ opacity: 0, scale: 0.975, y: 18 }}
         transition={{ duration: 0.34, ease: [0.16, 1, 0.3, 1] }}
       >
