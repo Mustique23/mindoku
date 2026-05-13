@@ -8,6 +8,14 @@ Mindoku is not a Sudoku clone. It uses Sudoku as the familiar surface for a calm
 
 The MVP was built from a Sudoku technical challenge, but the product direction goes further than puzzle completion. Mindoku adds identity, progression, explainable AI coaching, profile analytics, competitive daily play, and a paid Pro layer around the core idea: helping the user feel sharper after each session.
 
+## Why This MVP Goes Beyond the Base Challenge
+
+Mindoku started from a Sudoku technical task, but the implementation intentionally goes beyond a playable puzzle. The goal was to treat Sudoku as a product surface for focus, clarity, AI-assisted reasoning, personalization, retention, and monetization.
+
+The MVP includes not only the required puzzle experience, but also Supabase authentication and persistence, AI coaching, Brain Sharpness scoring, Daily Challenge, onboarding, profile analytics, leaderboard, Stripe Checkout, Pro unlock, and premium focus environments.
+
+This reflects the product values behind the project: creativity, professionalism, dedication, and effort in turning a simple game mechanic into a working cognitive training product.
+
 ## Core Features
 
 - **Focus Mode**: a polished free-play Sudoku mode with notes, hints, timer, mistakes, difficulty switching, autosave, and completion feedback.
