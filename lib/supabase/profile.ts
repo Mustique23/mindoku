@@ -9,6 +9,13 @@ export type MindokuProfile = {
   rating: number;
   streak_days: number;
   is_pro: boolean;
+  training_goal?: string | null;
+  distraction_window?: string | null;
+  daily_minutes?: number | null;
+  focus_plan?: string | null;
+  recommended_difficulty?: string | null;
+  onboarding_completed?: boolean | null;
+  onboarding_completed_at?: string | null;
   created_at: string;
   updated_at?: string;
 };

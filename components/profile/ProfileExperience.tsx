@@ -1,11 +1,14 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import type { Session } from "@supabase/supabase-js";
 import {
   Activity,
   Brain,
   CalendarCheck,
+  Compass,
   Clock3,
   Crown,
   Flame,
@@ -15,6 +18,7 @@ import {
   Loader2,
   LogOut,
   MapPinned,
+  RefreshCw,
   ShieldCheck,
   Sparkles,
   Target,
@@ -49,6 +53,7 @@ const defaultFormValues: ProfileFormValues = {
 };
 
 export function ProfileExperience() {
+  const router = useRouter();
   const supabase = useMemo(() => createSupabaseBrowserClient(), []);
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<MindokuProfile | null>(null);
@@ -89,7 +94,9 @@ export function ProfileExperience() {
 
       const { data, error } = await supabase
         .from("profiles")
-        .select("id, username, city, rating, streak_days, is_pro, created_at")
+        .select(
+          "id, username, city, rating, streak_days, is_pro, training_goal, distraction_window, daily_minutes, focus_plan, recommended_difficulty, onboarding_completed, onboarding_completed_at, created_at, updated_at",
+        )
         .eq("id", userId)
         .maybeSingle();
 
@@ -104,6 +111,24 @@ export function ProfileExperience() {
       const savedCityIsPreset = isCityOption(savedCity) && savedCity !== "Other";
 
       setProfile(typedProfile);
+      if (
+        typedProfile &&
+        !typedProfile.onboarding_completed &&
+        typeof window !== "undefined" &&
+        new URLSearchParams(window.location.search).get("post_auth") === "1"
+      ) {
+        router.replace("/onboarding");
+        return;
+      }
+
+      if (
+        typedProfile?.onboarding_completed &&
+        typeof window !== "undefined" &&
+        new URLSearchParams(window.location.search).get("post_auth") === "1"
+      ) {
+        window.history.replaceState(null, "", window.location.pathname);
+      }
+
       if (typedProfile) {
         void loadTrainingHistory(userId);
       } else {
@@ -123,7 +148,7 @@ export function ProfileExperience() {
         currentMessage === "Your clarity record starts here." ? currentMessage : null,
       );
     },
-    [loadTrainingHistory, supabase],
+    [loadTrainingHistory, router, supabase],
   );
 
   useEffect(() => {
@@ -238,8 +263,8 @@ export function ProfileExperience() {
     }
 
     await loadProfile(session.user.id);
-    setMessage("Your clarity record starts here.");
     setIsSaving(false);
+    router.push("/onboarding");
   }
 
   async function logout() {
@@ -379,6 +404,8 @@ export function ProfileExperience() {
         </Button>
       </section>
 
+      <PersonalizationPanel profile={profile} />
+
       {isHistoryLoading ? (
         <div className="grid min-h-[34vh] place-items-center rounded-lg border border-border/70 bg-card/70">
           <div className="flex items-center gap-3 text-sm text-muted-foreground">
@@ -445,7 +472,7 @@ export function ProfileExperience() {
                   <FocusPatternRow
                     icon={ShieldCheck}
                     label="Plan"
-                    value={profile.is_pro ? "Pro clarity" : "Free training"}
+                    value={profile.focus_plan ?? (profile.is_pro ? "Pro clarity" : "Free training")}
                   />
                 </div>
               </CardContent>
@@ -505,6 +532,100 @@ function IdentityHero({
         {title}
       </h1>
       <div className="mt-5">{children}</div>
+    </div>
+  );
+}
+
+function PersonalizationPanel({ profile }: { profile: MindokuProfile }) {
+  const hasPlan = Boolean(profile.onboarding_completed && profile.focus_plan);
+
+  if (!hasPlan) {
+    return (
+      <Card className="mb-4 overflow-hidden border-primary/25">
+        <CardContent className="grid gap-5 p-5 sm:grid-cols-[1fr_240px] sm:items-center">
+          <div>
+            <Badge variant="secondary">Personalization</Badge>
+            <h2 className="mt-3 font-display text-2xl font-semibold tracking-normal">
+              Personalize your clarity plan.
+            </h2>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
+              Tell Mindoku what you want to train and when your attention drifts. Your Daily
+              Challenge will feel more like a ritual built for you.
+            </p>
+          </div>
+          <Button asChild>
+            <Link href="/onboarding">
+              <Compass className="h-4 w-4" />
+              Personalize plan
+            </Link>
+          </Button>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <Card className="mb-4 overflow-hidden border-primary/25">
+      <CardContent className="p-5">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <Badge>Current focus plan</Badge>
+            <h2 className="mt-3 font-display text-3xl font-semibold tracking-normal">
+              {profile.focus_plan}
+            </h2>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
+              Your daily clarity ritual is tuned around the goal you chose during onboarding.
+            </p>
+          </div>
+          <Button asChild variant="outline">
+            <Link href="/onboarding?retake=1">
+              <RefreshCw className="h-4 w-4" />
+              Retake onboarding
+            </Link>
+          </Button>
+        </div>
+
+        <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <PersonalizationMetric
+            icon={Target}
+            label="Training goal"
+            value={profile.training_goal ?? "Focus"}
+          />
+          <PersonalizationMetric
+            icon={Clock3}
+            label="Recommended daily ritual"
+            value={`${profile.daily_minutes ?? 10} min`}
+          />
+          <PersonalizationMetric
+            icon={Gauge}
+            label="Recommended difficulty"
+            value={profile.recommended_difficulty ?? "Medium"}
+          />
+          <PersonalizationMetric
+            icon={Sparkles}
+            label="Distraction window"
+            value={profile.distraction_window ?? "After scrolling"}
+          />
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function PersonalizationMetric({
+  icon: Icon,
+  label,
+  value,
+}: {
+  icon: typeof Brain;
+  label: string;
+  value: string;
+}) {
+  return (
+    <div className="rounded-lg border border-border/70 bg-background/45 p-4">
+      <Icon className="mb-3 h-4 w-4 text-primary" />
+      <div className="text-xs text-muted-foreground">{label}</div>
+      <div className="mt-1 font-display text-lg font-semibold">{value}</div>
     </div>
   );
 }

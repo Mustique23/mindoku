@@ -8,6 +8,7 @@ export async function GET(request: NextRequest) {
   const requestUrl = new URL(request.url);
   const code = requestUrl.searchParams.get("code");
   const successUrl = new URL("/profile", requestUrl.origin);
+  successUrl.searchParams.set("post_auth", "1");
   const errorUrl = new URL("/profile", requestUrl.origin);
   errorUrl.searchParams.set("error", "auth_callback");
 

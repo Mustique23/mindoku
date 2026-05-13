@@ -120,12 +120,18 @@ export function MindokuProPage() {
         <div>
           <Badge variant="secondary">Personalization preview</Badge>
           <h2 className="mt-4 font-display text-3xl font-semibold tracking-normal sm:text-4xl">
-            Pro begins by learning what you want to sharpen.
+            Personalization starts free.
           </h2>
           <p className="mt-3 text-sm leading-6 text-muted-foreground">
-            Free helps you play. Pro helps you understand yourself, then turns that insight into a
-            repeatable focus plan.
+            Build a basic clarity plan now. Pro can later deepen it with adaptive reports, richer
+            history, and more precise recommendations.
           </p>
+          <Button asChild className="mt-5" variant="outline">
+            <Link href="/onboarding">
+              Personalize your plan
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+          </Button>
         </div>
 
         <div className="grid gap-3 lg:grid-cols-3">

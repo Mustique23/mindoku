@@ -34,6 +34,27 @@ saves so the app and schema cache agree on the timestamp column:
 alter table profiles add column if not exists updated_at timestamptz default now();
 ```
 
+Mindoku onboarding stores the user's clarity plan on `profiles`. Existing projects should run the
+full `supabase/schema.sql` migration, or at minimum run:
+
+```sql
+alter table public.profiles add column if not exists training_goal text;
+alter table public.profiles add column if not exists distraction_window text;
+alter table public.profiles add column if not exists daily_minutes integer;
+alter table public.profiles add column if not exists focus_plan text;
+alter table public.profiles add column if not exists recommended_difficulty text;
+alter table public.profiles add column if not exists onboarding_completed boolean default false;
+alter table public.profiles add column if not exists onboarding_completed_at timestamptz;
+
+update public.profiles
+set onboarding_completed = false
+where onboarding_completed is null;
+
+alter table public.profiles
+alter column onboarding_completed set default false,
+alter column onboarding_completed set not null;
+```
+
 Custom city names are stored directly in `profiles.city`, so older installs should also remove the
 old fixed-city check constraint:
 

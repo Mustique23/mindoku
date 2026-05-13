@@ -7,12 +7,48 @@ create table if not exists public.profiles (
   rating integer not null default 1000,
   streak_days integer not null default 0,
   is_pro boolean not null default false,
+  training_goal text,
+  distraction_window text,
+  daily_minutes integer,
+  focus_plan text,
+  recommended_difficulty text,
+  onboarding_completed boolean not null default false,
+  onboarding_completed_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
 
 alter table public.profiles
+add column if not exists training_goal text;
+
+alter table public.profiles
+add column if not exists distraction_window text;
+
+alter table public.profiles
+add column if not exists daily_minutes integer;
+
+alter table public.profiles
+add column if not exists focus_plan text;
+
+alter table public.profiles
+add column if not exists recommended_difficulty text;
+
+alter table public.profiles
+add column if not exists onboarding_completed boolean default false;
+
+alter table public.profiles
+add column if not exists onboarding_completed_at timestamptz;
+
+alter table public.profiles
 add column if not exists updated_at timestamptz default now();
+
+update public.profiles
+set onboarding_completed = false
+where onboarding_completed is null;
+
+alter table public.profiles
+alter column onboarding_completed set default false,
+alter column onboarding_completed set not null;
 
 alter table public.profiles
 drop constraint if exists profiles_city_check;
