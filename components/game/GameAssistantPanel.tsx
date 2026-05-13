@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Brain, Crown, Lightbulb, SlidersHorizontal } from "lucide-react";
 
 import { AiCoachContent } from "@/components/ai/AiCoachPanel";
+import { UpgradeModal } from "@/components/marketing/UpgradeModal";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { CoachExplanation } from "@/lib/sudoku/coach";
@@ -62,68 +63,96 @@ export function GameAssistantPanel({
   title,
 }: GameAssistantPanelProps) {
   const [activeTab, setActiveTab] = useState<AssistantTab>("session");
+  const [isUpgradeOpen, setIsUpgradeOpen] = useState(false);
 
   return (
-    <Card className="overflow-hidden border-primary/20">
-      <CardHeader className="p-3 pb-2">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <CardTitle className="text-base">{title}</CardTitle>
-            <div className="mt-2 flex flex-wrap items-center gap-2">
-              <Badge variant={isComplete ? "success" : "secondary"}>{statusLabel}</Badge>
-              <span className="inline-flex h-7 items-center gap-1.5 rounded-full border border-border bg-secondary px-2.5 text-xs font-medium text-secondary-foreground">
-                <Crown className="h-3.5 w-3.5 shrink-0 text-primary" />
-                Pro-ready
-              </span>
+    <>
+      <Card className="overflow-hidden border-primary/20">
+        <CardHeader className="p-3 pb-2">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <CardTitle className="text-base">{title}</CardTitle>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <Badge variant={isComplete ? "success" : "secondary"}>{statusLabel}</Badge>
+                <button
+                  className="inline-flex h-7 items-center gap-1.5 rounded-full border border-border bg-secondary px-2.5 text-xs font-medium text-secondary-foreground transition hover:border-primary/40 hover:bg-primary/10 hover:text-primary"
+                  onClick={() => setIsUpgradeOpen(true)}
+                  type="button"
+                >
+                  <Crown className="h-3.5 w-3.5 shrink-0 text-primary" />
+                  Pro-ready
+                </button>
+              </div>
             </div>
           </div>
-        </div>
 
-        <div className="mt-3 grid grid-cols-3 gap-1 rounded-lg border border-border/70 bg-background/45 p-1">
-          {tabs.map((tab) => {
-            const Icon = tab.icon;
-            const isActive = activeTab === tab.id;
+          <div className="mt-3 grid grid-cols-3 gap-1 rounded-lg border border-border/70 bg-background/45 p-1">
+            {tabs.map((tab) => {
+              const Icon = tab.icon;
+              const isActive = activeTab === tab.id;
 
-            return (
+              return (
+                <button
+                  className={cn(
+                    "inline-flex h-9 items-center justify-center gap-1.5 rounded-md text-xs font-medium text-muted-foreground transition hover:bg-secondary hover:text-foreground",
+                    isActive &&
+                      "bg-primary text-primary-foreground shadow-sm hover:bg-primary hover:text-primary-foreground",
+                  )}
+                  key={tab.id}
+                  onClick={() => setActiveTab(tab.id)}
+                  type="button"
+                >
+                  <Icon className="h-3.5 w-3.5 shrink-0" />
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+        </CardHeader>
+
+        <CardContent className="p-3 pt-0">
+          {activeTab === "session" && (
+            <div className="space-y-3">
+              {difficultyControl}
+              {sessionControls}
+            </div>
+          )}
+
+          {activeTab === "coach" && (
+            <div className="space-y-3">
+              <AiCoachContent
+                explanation={coachExplanation}
+                hasSelectedCell={hasSelectedCell}
+                isComplete={isComplete}
+                onExplain={onExplain}
+                onUseHint={onUseHint}
+              />
               <button
-                className={cn(
-                  "inline-flex h-9 items-center justify-center gap-1.5 rounded-md text-xs font-medium text-muted-foreground transition hover:bg-secondary hover:text-foreground",
-                  isActive &&
-                    "bg-primary text-primary-foreground shadow-sm hover:bg-primary hover:text-primary-foreground",
-                )}
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
+                className="w-full rounded-md border border-primary/25 bg-primary/10 p-3 text-left transition hover:bg-primary/15"
+                onClick={() => setIsUpgradeOpen(true)}
                 type="button"
               >
-                <Icon className="h-3.5 w-3.5 shrink-0" />
-                {tab.label}
+                <div className="flex items-center gap-2 text-sm font-medium text-primary">
+                  <Crown className="h-4 w-4" />
+                  Free explanations today
+                </div>
+                <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                  Pro unlocks unlimited coaching, deeper mistake intelligence, and weekly clarity
+                  reports.
+                </p>
               </button>
-            );
-          })}
-        </div>
-      </CardHeader>
+            </div>
+          )}
 
-      <CardContent className="p-3 pt-0">
-        {activeTab === "session" && (
-          <div className="space-y-3">
-            {difficultyControl}
-            {sessionControls}
-          </div>
-        )}
-
-        {activeTab === "coach" && (
-          <AiCoachContent
-            explanation={coachExplanation}
-            hasSelectedCell={hasSelectedCell}
-            isComplete={isComplete}
-            onExplain={onExplain}
-            onUseHint={onUseHint}
-          />
-        )}
-
-        {activeTab === "lens" && <CandidateLensContent candidates={lensCandidates} message={lensMessage} />}
-      </CardContent>
-    </Card>
+          {activeTab === "lens" && <CandidateLensContent candidates={lensCandidates} message={lensMessage} />}
+        </CardContent>
+      </Card>
+      <UpgradeModal
+        isOpen={isUpgradeOpen}
+        onClose={() => setIsUpgradeOpen(false)}
+        source="coach"
+      />
+    </>
   );
 }
 

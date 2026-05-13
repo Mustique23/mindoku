@@ -7,9 +7,11 @@ import {
   Brain,
   CalendarCheck,
   Clock3,
+  Crown,
   Flame,
   Gauge,
   Github,
+  Lock,
   Loader2,
   LogOut,
   MapPinned,
@@ -20,6 +22,7 @@ import {
 } from "lucide-react";
 
 import { formatTime } from "@/components/game/GameTimer";
+import { UpgradeModal } from "@/components/marketing/UpgradeModal";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -56,6 +59,7 @@ export function ProfileExperience() {
   const [isSaving, setIsSaving] = useState(false);
   const [authAction, setAuthAction] = useState<AuthProvider | null>(null);
   const [historyMessage, setHistoryMessage] = useState<string | null>(null);
+  const [isUpgradeOpen, setIsUpgradeOpen] = useState(false);
   const [message, setMessage] = useState<string | null>(() =>
     typeof window !== "undefined" && window.location.search.includes("error=auth_callback")
       ? "Sign-in could not be completed. Please try Google or GitHub again."
@@ -469,11 +473,18 @@ export function ProfileExperience() {
               </div>
             </CardContent>
           </Card>
+
+          <AdvancedBrainReportTeaser onUpgrade={() => setIsUpgradeOpen(true)} />
         </section>
       )}
 
       {historyMessage && <StatusMessage>{historyMessage}</StatusMessage>}
       {message && <StatusMessage>{message}</StatusMessage>}
+      <UpgradeModal
+        isOpen={isUpgradeOpen}
+        onClose={() => setIsUpgradeOpen(false)}
+        source="profile"
+      />
     </PageShell>
   );
 }
@@ -726,6 +737,48 @@ function TrainingEmptyState({ city, isPro }: { city: string; isPro: boolean }) {
         </CardContent>
       </Card>
     </section>
+  );
+}
+
+function AdvancedBrainReportTeaser({ onUpgrade }: { onUpgrade: () => void }) {
+  return (
+    <Card className="overflow-hidden border-primary/25">
+      <CardContent className="p-0">
+        <div className="grid gap-5 border-b border-border/70 bg-primary/10 p-5 sm:grid-cols-[1fr_220px] sm:items-center">
+          <div>
+            <div className="inline-flex items-center gap-2 rounded-full border border-primary/25 bg-primary/10 px-3 py-1 text-xs font-medium text-primary">
+              <Lock className="h-3.5 w-3.5" />
+              Advanced Brain Report — Pro
+            </div>
+            <h2 className="mt-4 font-display text-2xl font-semibold tracking-normal">
+              See the pattern behind your clarity.
+            </h2>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
+              Pro turns session history into weekly reports, recurring mistake patterns, cognitive
+              windows, and recommended focus plans.
+            </p>
+          </div>
+          <Button onClick={onUpgrade} type="button">
+            <Crown className="h-4 w-4" />
+            Preview Pro
+          </Button>
+        </div>
+        <div className="grid gap-3 p-5 sm:grid-cols-3">
+          <ReportPreviewMetric label="Pattern" value="Rushing after errors" />
+          <ReportPreviewMetric label="Best window" value="Morning clarity" />
+          <ReportPreviewMetric label="Next plan" value="No-Hint Discipline" />
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function ReportPreviewMetric({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-lg border border-border/70 bg-background/45 p-4">
+      <div className="text-xs text-muted-foreground">{label}</div>
+      <div className="mt-1 font-display text-lg font-semibold">{value}</div>
+    </div>
   );
 }
 

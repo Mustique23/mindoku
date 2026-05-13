@@ -11,6 +11,7 @@ import {
   Flame,
   Gauge,
   ListChecks,
+  Lock,
   Medal,
   RotateCw,
   ShieldCheck,
@@ -21,6 +22,7 @@ import {
 } from "lucide-react";
 
 import { formatTime } from "@/components/game/GameTimer";
+import { UpgradeModal } from "@/components/marketing/UpgradeModal";
 import { Button } from "@/components/ui/button";
 import type { BrainScoreBreakdown } from "@/lib/scoring/brainScore";
 import { getBrainSharpnessResultCopy } from "@/lib/scoring/resultCopy";
@@ -92,6 +94,7 @@ export function GameResultModal({
     event: MistakeEvent;
     explanation: CoachExplanation;
   } | null>(null);
+  const [isUpgradeOpen, setIsUpgradeOpen] = useState(false);
 
   if (!isOpen) {
     return null;
@@ -197,6 +200,7 @@ export function GameResultModal({
           <MistakeReview
             mistakeEvents={mistakeEvents}
             onBack={() => setIsReviewingMistakes(false)}
+            onUpgradePatterns={() => setIsUpgradeOpen(true)}
             onExplainMistake={
               onExplainMistake
                 ? (event) =>
@@ -287,6 +291,11 @@ export function GameResultModal({
           </motion.div>
         )}
       </motion.div>
+      <UpgradeModal
+        isOpen={isUpgradeOpen}
+        onClose={() => setIsUpgradeOpen(false)}
+        source="mistake-review"
+      />
     </motion.div>
   );
 }
@@ -295,10 +304,12 @@ function MistakeReview({
   mistakeEvents,
   onBack,
   onExplainMistake,
+  onUpgradePatterns,
 }: {
   mistakeEvents: MistakeEvent[];
   onBack: () => void;
   onExplainMistake?: (event: MistakeEvent) => void;
+  onUpgradePatterns: () => void;
 }) {
   return (
     <motion.div
@@ -377,6 +388,22 @@ function MistakeReview({
           </motion.div>
         )}
       </div>
+
+      <motion.button
+        className="rounded-lg border border-primary/25 bg-primary/10 p-4 text-left transition hover:bg-primary/15"
+        onClick={onUpgradePatterns}
+        type="button"
+        variants={metricItem}
+      >
+        <div className="flex items-center gap-2 text-sm font-medium text-primary">
+          <Lock className="h-4 w-4" />
+          Unlock recurring mistake patterns
+        </div>
+        <p className="mt-1 text-sm leading-6 text-muted-foreground">
+          Pro connects today&apos;s mistakes across your training history, then shows the habits
+          behind them.
+        </p>
+      </motion.button>
     </motion.div>
   );
 }
