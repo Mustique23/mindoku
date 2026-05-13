@@ -23,9 +23,17 @@ import { GameTimer, formatTime } from "@/components/game/GameTimer";
 import { GameStatusBar } from "@/components/game/GameStatusBar";
 import { NumberPad } from "@/components/game/NumberPad";
 import { SudokuBoard } from "@/components/game/SudokuBoard";
+import { UpgradeModal } from "@/components/marketing/UpgradeModal";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PageShell } from "@/components/ui/shell";
+import { StreakPill } from "@/components/ui/streak-pill";
+import { createCellCoachContext } from "@/lib/ai/coachContext";
+import {
+  getAiCoachUsageStatus,
+  requestAiCoachWithUsage,
+  type AiCoachUsageStatus,
+} from "@/lib/ai/coachUsage";
 import { getDisplayDate, getLocalDateKey, getTodayDailyPuzzle } from "@/lib/daily/challenge";
 import {
   getDailyResult,
@@ -75,6 +83,19 @@ export function DailyChallenge() {
   const [showResult, setShowResult] = useState(false);
   const [leaderboardStatus, setLeaderboardStatus] = useState<DailyResultSaveStatus | null>(null);
   const [personalization, setPersonalization] = useState<ProfilePersonalization | null>(null);
+  const [aiCoachState, setAiCoachState] = useState<{
+    error: string | null;
+    isLoading: boolean;
+    message: string | null;
+  }>({
+    error: null,
+    isLoading: false,
+    message: null,
+  });
+  const [aiCoachUsage, setAiCoachUsage] = useState<AiCoachUsageStatus>(() =>
+    getAiCoachUsageStatus(false),
+  );
+  const [isCoachUpgradeOpen, setIsCoachUpgradeOpen] = useState(false);
 
   const {
     currentPuzzle,
@@ -127,6 +148,9 @@ export function DailyChallenge() {
     correctPlacements,
   });
   const selectedCellValue = selectedIndex === null ? null : board[selectedIndex];
+  const aiCoachUsageLabel = personalization?.isPro
+    ? getAiCoachUsageStatus(true).label
+    : aiCoachUsage.label;
   const boardKey = useMemo(() => createBoardKey(board), [board]);
   const coachExplanation =
     coachState?.boardKey === boardKey &&
@@ -141,6 +165,61 @@ export function DailyChallenge() {
 
     return getCandidates(board, selectedIndex);
   }, [board, selectedIndex]);
+
+  function handleExplainSelectedCell() {
+    const explanation = explainSelectedCell(board, solution, selectedIndex);
+
+    setCoachState({
+      boardKey,
+      explanation,
+      puzzleId: currentPuzzle.id,
+    });
+
+    return explanation;
+  }
+
+  async function handleAskAiCoach() {
+    if (selectedIndex === null || isComplete) {
+      return;
+    }
+
+    const explanation = handleExplainSelectedCell();
+    const isPro = personalization?.isPro ?? false;
+    const context = createCellCoachContext({
+      board,
+      brainSharpness: result.brainScore,
+      deterministic: explanation,
+      difficulty: dailyPuzzle.difficulty,
+      focusPlan: personalization?.focusPlan,
+      hintsUsed,
+      mistakes,
+      mode: "daily",
+      selectedIndex,
+      trainingGoal: personalization?.trainingGoal,
+    });
+
+    setAiCoachState({ error: null, isLoading: true, message: null });
+
+    const response = await requestAiCoachWithUsage({
+      context,
+      isPro,
+    });
+
+    setAiCoachUsage(response.usage);
+
+    if (response.status === "limited") {
+      setAiCoachState({ error: null, isLoading: false, message: null });
+      setIsCoachUpgradeOpen(true);
+      return;
+    }
+
+    if (response.status === "fallback") {
+      setAiCoachState({ error: response.error, isLoading: false, message: null });
+      return;
+    }
+
+    setAiCoachState({ error: null, isLoading: false, message: response.message });
+  }
 
   useEffect(() => {
     if (
@@ -251,9 +330,13 @@ export function DailyChallenge() {
         assistantRail={
           <motion.div variants={cardReveal}>
             <GameAssistantPanel
+              aiCoachError={aiCoachState.error}
+              aiCoachMessage={aiCoachState.message}
+              aiCoachUsageLabel={aiCoachUsageLabel}
               coachExplanation={coachExplanation}
               difficultyControl={<DailyDifficultyControl difficulty={dailyPuzzle.difficulty} />}
               hasSelectedCell={selectedIndex !== null}
+              isAiCoachLoading={aiCoachState.isLoading}
               isComplete={isComplete}
               lensCandidates={selectedCandidates}
               lensMessage={
@@ -261,13 +344,8 @@ export function DailyChallenge() {
                   ? `This cell is already filled with ${selectedCellValue}. Clear it to review candidates.`
                   : "Select an empty cell to inspect possible candidates."
               }
-              onExplain={() =>
-                setCoachState({
-                  boardKey,
-                  explanation: explainSelectedCell(board, solution, selectedIndex),
-                  puzzleId: currentPuzzle.id,
-                })
-              }
+              onAskAiCoach={handleAskAiCoach}
+              onExplain={handleExplainSelectedCell}
               onUseHint={useHint}
               sessionControls={<GameControls showNewPuzzle={false} />}
               statusLabel={getDifficultyLabel(dailyPuzzle.difficulty)}
@@ -277,15 +355,19 @@ export function DailyChallenge() {
         }
         boardPane={
           <motion.div variants={cardReveal}>
-            <div className="mb-3">
+            <div className="relative mb-3 overflow-hidden rounded-lg border border-transparent p-0">
+              <div className="pointer-events-none absolute -left-16 -top-24 h-48 w-72 rounded-full bg-warning/10 blur-3xl" />
               <motion.div
                 animate={{ opacity: 1, y: 0 }}
-                className="flex flex-wrap gap-2"
+                className="relative flex flex-wrap gap-2"
                 initial={{ opacity: 0, y: 6 }}
                 transition={{ duration: 0.26, ease: "easeOut" }}
               >
                 <Badge>Today&apos;s Brain Challenge</Badge>
-                <Badge variant="secondary">{displayDate}</Badge>
+                <Badge className="border-primary/25 bg-primary/10 text-primary" variant="secondary">
+                  {displayDate}
+                </Badge>
+                <StreakPill streak={streak.currentStreak} />
               </motion.div>
               <h1 className="mt-2 font-display text-2xl font-semibold tracking-normal sm:text-3xl">
                 Measure your Brain Sharpness
@@ -330,6 +412,7 @@ export function DailyChallenge() {
         mistakeEvents={mistakeEvents}
         mistakes={mistakes}
         mode="daily"
+        isPro={personalization?.isPro ?? false}
         onExplainMistake={(cellIndex) => {
           const explanationBoard = board.map((value, index) =>
             index === cellIndex ? null : value,
@@ -349,6 +432,11 @@ export function DailyChallenge() {
         sessionSaveStatus={sessionSaveStatus?.status ?? leaderboardStatus?.status ?? null}
         streak={streak.currentStreak}
         trainingGoal={personalization?.trainingGoal}
+      />
+      <UpgradeModal
+        isOpen={isCoachUpgradeOpen}
+        onClose={() => setIsCoachUpgradeOpen(false)}
+        source="coach"
       />
     </PageShell>
   );
@@ -390,7 +478,7 @@ function CompletedDailySummary({
       <MindokuAtmosphere mode="energetic" />
       <motion.section
         animate={{ opacity: 1, y: 0 }}
-        className="relative z-10 overflow-hidden rounded-lg border border-success/25 bg-card/85 shadow-[0_0_80px_rgb(34_197_94_/_0.12)]"
+        className="relative z-10 overflow-hidden rounded-lg border border-warning/25 bg-card/85 shadow-[0_0_80px_rgb(245_158_11_/_0.12)]"
         initial={{ opacity: 0, y: 12 }}
         transition={{ duration: 0.24, ease: "easeOut" }}
       >
@@ -400,12 +488,15 @@ function CompletedDailySummary({
               ? undefined
               : { opacity: [0.28, 0.62, 0.28], x: ["-16%", "16%", "-16%"] }
           }
-          className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-success/60 to-transparent"
+          className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-warning/60 to-transparent"
           transition={{ duration: 5.5, ease: "easeInOut", repeat: Infinity }}
         />
         <div className="grid gap-7 border-b border-border/70 bg-secondary/30 p-6 sm:p-8 lg:grid-cols-[minmax(0,1fr)_280px] lg:gap-9">
           <div>
-            <Badge variant="success">You trained your focus today</Badge>
+            <div className="flex flex-wrap gap-2">
+              <Badge variant="success">You trained your focus today</Badge>
+              <StreakPill streak={streak.currentStreak} />
+            </div>
             <h1 className="mt-4 font-display text-3xl font-semibold tracking-normal sm:text-5xl">
               {getSessionTitle(result.brainScore)}
             </h1>
@@ -414,15 +505,15 @@ function CompletedDailySummary({
               ritual.
             </p>
           </div>
-          <div className="grid min-h-52 place-items-center rounded-lg border border-primary/25 bg-primary/10 p-5 text-center shadow-[inset_0_0_36px_rgb(129_140_248_/_0.08)] sm:min-h-56">
+          <div className="grid min-h-52 place-items-center rounded-lg border border-warning/25 bg-warning/10 p-5 text-center shadow-[inset_0_0_36px_rgb(245_158_11_/_0.08)] sm:min-h-56">
             <div>
-            <div className="mx-auto mb-3 grid h-10 w-10 place-items-center rounded-md border border-primary/30 bg-primary/15 text-primary">
+            <div className="mx-auto mb-3 grid h-10 w-10 place-items-center rounded-md border border-warning/30 bg-warning/15 text-warning">
               <Gauge className="h-5 w-5" />
             </div>
             <div className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
               Brain Sharpness
             </div>
-            <div className="mt-2 font-display text-6xl font-semibold leading-none text-primary">
+            <div className="mt-2 font-display text-6xl font-semibold leading-none text-warning">
               {result.brainScore}
             </div>
             <div className="mt-2 text-xs text-muted-foreground">today&apos;s score</div>
@@ -434,7 +525,10 @@ function CompletedDailySummary({
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <PanelMetric label="Focused time" value={formatTime(result.time)} />
             <PanelMetric label="Accuracy" value={`${result.accuracy}%`} />
-            <PanelMetric label="Clarity streak" value={`${streak.currentStreak}`} />
+            <PanelMetric
+              label="Clarity streak"
+              value={streak.currentStreak > 0 ? `${streak.currentStreak} day` : "Start"}
+            />
             <PanelMetric label="Faster than" value={`${result.fasterThanPercent}%`} />
           </div>
 

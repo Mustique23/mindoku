@@ -14,12 +14,17 @@ import { cn } from "@/lib/utils";
 type AssistantTab = "session" | "coach" | "lens";
 
 type GameAssistantPanelProps = {
+  aiCoachError?: string | null;
+  aiCoachMessage?: string | null;
+  aiCoachUsageLabel?: string;
   coachExplanation: CoachExplanation | null;
   difficultyControl: React.ReactNode;
   hasSelectedCell: boolean;
+  isAiCoachLoading?: boolean;
   isComplete: boolean;
   lensCandidates: SudokuValue[];
   lensMessage: string;
+  onAskAiCoach?: () => void;
   onExplain: () => void;
   onUseHint: () => void;
   sessionControls: React.ReactNode;
@@ -50,12 +55,17 @@ const tabs: Array<{
 ];
 
 export function GameAssistantPanel({
+  aiCoachError,
+  aiCoachMessage,
+  aiCoachUsageLabel,
   coachExplanation,
   difficultyControl,
   hasSelectedCell,
+  isAiCoachLoading,
   isComplete,
   lensCandidates,
   lensMessage,
+  onAskAiCoach,
   onExplain,
   onUseHint,
   sessionControls,
@@ -121,9 +131,14 @@ export function GameAssistantPanel({
           {activeTab === "coach" && (
             <div className="space-y-3">
               <AiCoachContent
+                aiCoachError={aiCoachError}
+                aiCoachMessage={aiCoachMessage}
+                aiCoachUsageLabel={aiCoachUsageLabel}
                 explanation={coachExplanation}
                 hasSelectedCell={hasSelectedCell}
+                isAiCoachLoading={isAiCoachLoading}
                 isComplete={isComplete}
+                onAskAiCoach={onAskAiCoach}
                 onExplain={onExplain}
                 onUseHint={onUseHint}
               />
@@ -134,11 +149,11 @@ export function GameAssistantPanel({
               >
                 <div className="flex items-center gap-2 text-sm font-medium text-primary">
                   <Crown className="h-4 w-4" />
-                  Free explanations today
+                  3 free AI coaching sessions today
                 </div>
                 <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                  Pro unlocks unlimited coaching, deeper mistake intelligence, and weekly clarity
-                  reports.
+                  Unlock unlimited coaching with Mindoku Pro, deeper mistake intelligence, and
+                  weekly clarity reports.
                 </p>
               </button>
             </div>

@@ -18,21 +18,21 @@ const modeStyles: Record<
 > = {
   calm: {
     base:
-      "bg-[radial-gradient(ellipse_at_50%_18%,rgb(99_102_241_/_0.10),transparent_38rem),linear-gradient(135deg,rgb(14_165_233_/_0.06),transparent_38%,rgb(34_197_94_/_0.045))]",
-    veil: "bg-[linear-gradient(180deg,rgb(15_23_42_/_0.18),rgb(15_23_42_/_0.62))]",
+      "bg-[radial-gradient(ellipse_at_50%_18%,rgb(14_165_233_/_0.12),transparent_38rem),linear-gradient(135deg,rgb(37_99_235_/_0.075),transparent_38%,rgb(20_184_166_/_0.055))]",
+    veil: "bg-[linear-gradient(180deg,rgb(15_23_42_/_0.22),rgb(15_23_42_/_0.66))]",
     sweep:
-      "bg-[conic-gradient(from_210deg_at_50%_42%,transparent_0deg,rgb(129_140_248_/_0.12)_52deg,transparent_118deg,transparent_360deg)]",
-    line: "from-transparent via-primary/22 to-transparent",
-    duration: 18,
+      "bg-[conic-gradient(from_210deg_at_50%_42%,transparent_0deg,rgb(14_165_233_/_0.10)_52deg,rgb(20_184_166_/_0.07)_90deg,transparent_126deg,transparent_360deg)]",
+    line: "from-transparent via-cyan-400/18 to-transparent",
+    duration: 22,
   },
   energetic: {
     base:
-      "bg-[radial-gradient(ellipse_at_50%_12%,rgb(129_140_248_/_0.18),transparent_34rem),linear-gradient(135deg,rgb(99_102_241_/_0.10),transparent_42%,rgb(34_197_94_/_0.06))]",
+      "bg-[radial-gradient(ellipse_at_50%_10%,rgb(245_158_11_/_0.12),transparent_24rem),radial-gradient(ellipse_at_50%_18%,rgb(129_140_248_/_0.18),transparent_34rem),linear-gradient(135deg,rgb(99_102_241_/_0.10),transparent_42%,rgb(245_158_11_/_0.065))]",
     veil: "bg-[linear-gradient(180deg,rgb(15_23_42_/_0.05),rgb(15_23_42_/_0.58))]",
     sweep:
-      "bg-[conic-gradient(from_150deg_at_52%_38%,transparent_0deg,rgb(129_140_248_/_0.18)_44deg,rgb(14_165_233_/_0.11)_88deg,transparent_148deg,transparent_360deg)]",
-    line: "from-transparent via-primary/35 to-transparent",
-    duration: 12,
+      "bg-[conic-gradient(from_150deg_at_52%_38%,transparent_0deg,rgb(245_158_11_/_0.13)_38deg,rgb(129_140_248_/_0.18)_74deg,rgb(14_165_233_/_0.10)_112deg,transparent_162deg,transparent_360deg)]",
+    line: "from-transparent via-warning/30 to-transparent",
+    duration: 13,
   },
   premium: {
     base:

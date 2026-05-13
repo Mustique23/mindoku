@@ -11,6 +11,7 @@ import {
   Flame,
   Gauge,
   ListChecks,
+  Loader2,
   Lock,
   Medal,
   RotateCw,
@@ -24,6 +25,13 @@ import {
 import { formatTime } from "@/components/game/GameTimer";
 import { UpgradeModal } from "@/components/marketing/UpgradeModal";
 import { Button } from "@/components/ui/button";
+import { StreakPill } from "@/components/ui/streak-pill";
+import { createMistakeCoachContext } from "@/lib/ai/coachContext";
+import {
+  getAiCoachUsageStatus,
+  requestAiCoachWithUsage,
+  type AiCoachUsageStatus,
+} from "@/lib/ai/coachUsage";
 import type { BrainScoreBreakdown } from "@/lib/scoring/brainScore";
 import { getBrainSharpnessResultCopy } from "@/lib/scoring/resultCopy";
 import {
@@ -46,6 +54,7 @@ type GameResultModalProps = {
   hintsUsed: number;
   difficulty: SudokuDifficulty;
   focusPlan?: string | null;
+  isPro?: boolean;
   trainingGoal?: string | null;
   mode?: GameMode;
   streak: number;
@@ -105,6 +114,7 @@ export function GameResultModal({
   hintsUsed,
   difficulty,
   focusPlan,
+  isPro = false,
   trainingGoal,
   mode = "play",
   streak,
@@ -121,6 +131,20 @@ export function GameResultModal({
     event: MistakeEvent;
     explanation: CoachExplanation;
   } | null>(null);
+  const [mistakeAiCoachState, setMistakeAiCoachState] = useState<{
+    error: string | null;
+    eventId: string | null;
+    isLoading: boolean;
+    message: string | null;
+  }>({
+    error: null,
+    eventId: null,
+    isLoading: false,
+    message: null,
+  });
+  const [aiCoachUsage, setAiCoachUsage] = useState<AiCoachUsageStatus>(() =>
+    getAiCoachUsageStatus(false),
+  );
   const [isUpgradeOpen, setIsUpgradeOpen] = useState(false);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const reduceMotion = useReducedMotion();
@@ -163,6 +187,7 @@ export function GameResultModal({
   }
 
   const resultCopy = getBrainSharpnessResultCopy(result.brainScore);
+  const isDaily = mode === "daily";
   const resultTitle = title ?? getSessionTitle(result.brainScore);
   const performanceInsight = getSessionPerformanceInsight({
     accuracy: result.accuracy,
@@ -190,10 +215,11 @@ export function GameResultModal({
   });
   const resultSubtitle =
     subtitle ??
-    `${performanceInsight} ${mode === "daily" ? "Come back tomorrow to keep the ritual warm." : "This session is now part of your training loop."}`;
+    `${performanceInsight} ${isDaily ? "Come back tomorrow to keep the ritual warm." : "This session is now part of your training loop."}`;
   const saveCopy = getProgressionSaveCopy(sessionSaveStatus);
+  const aiCoachUsageLabel = isPro ? getAiCoachUsageStatus(true).label : aiCoachUsage.label;
   const primaryCta =
-    mode === "daily" ? (
+    isDaily ? (
       <Button asChild type="button">
         <Link href="/leaderboard">
           <Trophy className="h-4 w-4" />
@@ -206,6 +232,61 @@ export function GameResultModal({
         Train Again
       </Button>
     );
+
+  async function handleAskAiCoachForMistake(event: MistakeEvent, explanation: CoachExplanation) {
+    const context = createMistakeCoachContext({
+      brainSharpness: result.brainScore,
+      deterministic: explanation,
+      difficulty,
+      event,
+      focusPlan,
+      hintsUsed,
+      mistakes,
+      trainingGoal,
+    });
+
+    setMistakeAiCoachState({
+      error: null,
+      eventId: event.id,
+      isLoading: true,
+      message: null,
+    });
+
+    const response = await requestAiCoachWithUsage({
+      context,
+      isPro,
+    });
+
+    setAiCoachUsage(response.usage);
+
+    if (response.status === "limited") {
+      setMistakeAiCoachState({
+        error: null,
+        eventId: event.id,
+        isLoading: false,
+        message: null,
+      });
+      setIsUpgradeOpen(true);
+      return;
+    }
+
+    if (response.status === "fallback") {
+      setMistakeAiCoachState({
+        error: response.error,
+        eventId: event.id,
+        isLoading: false,
+        message: null,
+      });
+      return;
+    }
+
+    setMistakeAiCoachState({
+      error: null,
+      eventId: event.id,
+      isLoading: false,
+      message: response.message,
+    });
+  }
 
   return (
     <motion.div
@@ -220,9 +301,9 @@ export function GameResultModal({
     >
       <motion.div
         animate={{ opacity: 1, scale: 1, y: 0 }}
-        className={cn(
-          "relative z-[901] flex w-full max-w-4xl flex-col overflow-hidden rounded-lg border border-primary/25 bg-card shadow-[0_0_80px_rgb(129_140_248_/_0.16)]",
-          mode === "daily" && "border-success/25 shadow-[0_0_90px_rgb(34_197_94_/_0.13)]",
+          className={cn(
+            "relative z-[901] flex w-full max-w-4xl flex-col overflow-hidden rounded-lg border border-primary/25 bg-card shadow-[0_0_80px_rgb(129_140_248_/_0.16)]",
+          isDaily && "border-warning/25 shadow-[0_0_90px_rgb(245_158_11_/_0.12)]",
         )}
         initial={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.975 }}
         style={modalContentStyle}
@@ -232,7 +313,7 @@ export function GameResultModal({
           animate={reduceMotion ? undefined : { opacity: [0.35, 0.62, 0.35] }}
           className={cn(
             "pointer-events-none absolute inset-x-10 top-0 h-px",
-            mode === "daily" ? "bg-success/70" : "bg-primary/70",
+            isDaily ? "bg-warning/70" : "bg-primary/70",
           )}
           transition={{ duration: 2.8, repeat: Infinity, ease: "easeInOut" }}
         />
@@ -243,7 +324,12 @@ export function GameResultModal({
               <div>
                 <motion.div
                   animate={{ opacity: 1, y: 0 }}
-                  className="inline-flex items-center gap-2 rounded-full border border-success/30 bg-success/10 px-3 py-1 text-xs font-medium text-success"
+                  className={cn(
+                    "inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium",
+                    isDaily
+                      ? "border-warning/30 bg-warning/10 text-warning"
+                      : "border-success/30 bg-success/10 text-success",
+                  )}
                   initial={{ opacity: 0, y: 6 }}
                   transition={{ delay: 0.1, duration: 0.24 }}
                 >
@@ -270,23 +356,38 @@ export function GameResultModal({
 
               <motion.div
                 animate={{ opacity: 1, y: 0 }}
-                className="inline-flex w-fit items-center gap-2 rounded-md border border-border/70 bg-background/45 px-3 py-2 text-sm text-muted-foreground"
+                className={cn(
+                  "inline-flex w-fit items-center gap-2 rounded-md border px-3 py-2 text-sm",
+                  isDaily
+                    ? "border-warning/25 bg-warning/10 text-warning"
+                    : "border-border/70 bg-background/45 text-muted-foreground",
+                )}
                 initial={{ opacity: 0, y: 8 }}
                 transition={{ delay: 0.34, duration: 0.25, ease: "easeOut" }}
               >
                 <Trophy className="h-4 w-4 text-warning" />
-                {mode === "daily"
+                {isDaily
                   ? "Today's clarity ritual is complete"
                   : `Faster than ${result.fasterThanPercent}% of players today`}
               </motion.div>
+              {isDaily && (
+                <motion.div
+                  animate={{ opacity: 1, y: 0 }}
+                  className="w-fit"
+                  initial={{ opacity: 0, y: 8 }}
+                  transition={{ delay: 0.39, duration: 0.25, ease: "easeOut" }}
+                >
+                  <StreakPill streak={streak} />
+                </motion.div>
+              )}
             </div>
 
             <motion.div
               animate={{ opacity: 1, scale: 1 }}
               className={cn(
                 "grid min-h-52 place-items-center rounded-lg border border-primary/25 bg-primary/10 p-5 text-center shadow-[inset_0_0_36px_rgb(129_140_248_/_0.08)] sm:min-h-56",
-                mode === "daily" &&
-                  "border-success/25 bg-success/10 shadow-[inset_0_0_40px_rgb(34_197_94_/_0.10)]",
+                isDaily &&
+                  "border-warning/25 bg-warning/10 shadow-[inset_0_0_40px_rgb(245_158_11_/_0.09)]",
               )}
               initial={{ opacity: 0, scale: 0.94 }}
               transition={{ delay: 0.18, duration: 0.32, ease: "easeOut" }}
@@ -309,8 +410,29 @@ export function GameResultModal({
           {activeMistakeExplanation ? (
             <MistakeExplanation
               event={activeMistakeExplanation.event}
+              aiCoachError={
+                mistakeAiCoachState.eventId === activeMistakeExplanation.event.id
+                  ? mistakeAiCoachState.error
+                  : null
+              }
+              aiCoachMessage={
+                mistakeAiCoachState.eventId === activeMistakeExplanation.event.id
+                  ? mistakeAiCoachState.message
+                  : null
+              }
+              aiCoachUsageLabel={aiCoachUsageLabel}
               explanation={activeMistakeExplanation.explanation}
+              isAiCoachLoading={
+                mistakeAiCoachState.eventId === activeMistakeExplanation.event.id &&
+                mistakeAiCoachState.isLoading
+              }
               onBack={() => setActiveMistakeExplanation(null)}
+              onAskAiCoach={() =>
+                handleAskAiCoachForMistake(
+                  activeMistakeExplanation.event,
+                  activeMistakeExplanation.explanation,
+                )
+              }
             />
           ) : isReviewingMistakes ? (
             <MistakeReview
@@ -346,7 +468,7 @@ export function GameResultModal({
                 <HighlightMetric
                   icon={Flame}
                   label="Clarity streak"
-                  tone="success"
+                  tone={isDaily ? "warm" : "success"}
                   value={`${streak} day${streak === 1 ? "" : "s"}`}
                 />
                 <HighlightMetric
@@ -365,6 +487,7 @@ export function GameResultModal({
 
               <ProgressionCard
                 leaderboardCopy={mode === "daily" ? "View Rankings" : "City rank unlocks through Daily Challenge"}
+                mode={mode}
                 saveCopy={saveCopy}
                 sessionSaveMessage={sessionSaveMessage}
                 status={sessionSaveStatus}
@@ -437,6 +560,7 @@ function FocusInsightCard({
 
 function ProgressionCard({
   leaderboardCopy,
+  mode,
   saveCopy,
   sessionSaveMessage,
   status,
@@ -444,6 +568,7 @@ function ProgressionCard({
   xpGained,
 }: {
   leaderboardCopy: string;
+  mode: GameMode;
   saveCopy: string;
   sessionSaveMessage?: string | null;
   status?: string | null;
@@ -451,6 +576,7 @@ function ProgressionCard({
   xpGained: number;
 }) {
   const isWarning = status === "signed_out" || status === "skipped" || status === "error";
+  const isDaily = mode === "daily";
 
   return (
     <motion.div
@@ -461,6 +587,7 @@ function ProgressionCard({
       <ProgressionLine
         icon={Flame}
         label="Streak"
+        tone={isDaily ? "warm" : "default"}
         value={`${streak} day${streak === 1 ? "" : "s"}`}
       />
       <ProgressionLine icon={Trophy} label="Ranking" value={leaderboardCopy} />
@@ -484,15 +611,24 @@ function ProgressionCard({
 function ProgressionLine({
   icon: Icon,
   label,
+  tone = "default",
   value,
 }: {
   icon: ComponentType<{ className?: string }>;
   label: string;
+  tone?: "default" | "warm";
   value: string;
 }) {
   return (
-    <div className="flex items-center gap-3 rounded-md border border-border/70 bg-secondary/35 px-3 py-2">
-      <Icon className="h-4 w-4 text-primary" />
+    <div
+      className={cn(
+        "flex items-center gap-3 rounded-md border px-3 py-2",
+        tone === "warm"
+          ? "border-warning/25 bg-warning/10"
+          : "border-border/70 bg-secondary/35",
+      )}
+    >
+      <Icon className={cn("h-4 w-4", tone === "warm" ? "text-warning" : "text-primary")} />
       <div>
         <div className="text-xs text-muted-foreground">{label}</div>
         <div className="text-sm font-medium">{value}</div>
@@ -634,12 +770,22 @@ function MistakeReview({
 }
 
 function MistakeExplanation({
+  aiCoachError,
+  aiCoachMessage,
+  aiCoachUsageLabel,
   event,
   explanation,
+  isAiCoachLoading,
+  onAskAiCoach,
   onBack,
 }: {
+  aiCoachError?: string | null;
+  aiCoachMessage?: string | null;
+  aiCoachUsageLabel: string;
   event: MistakeEvent;
   explanation: CoachExplanation;
+  isAiCoachLoading: boolean;
+  onAskAiCoach: () => void;
   onBack: () => void;
 }) {
   return (
@@ -684,6 +830,39 @@ function MistakeExplanation({
           </div>
         </div>
         <p className="mt-4 text-sm leading-6 text-muted-foreground">{explanation.reasoning}</p>
+      </motion.div>
+
+      <motion.div className="rounded-lg border border-primary/25 bg-background/45 p-5" variants={metricItem}>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <div className="flex items-center gap-2 text-sm font-medium text-primary">
+              <Brain className="h-4 w-4" />
+              Hybrid AI Coach
+            </div>
+            <p className="mt-2 text-sm leading-6 text-muted-foreground">
+              Ask for a calmer read on why this mistake happened and what to scan next.
+            </p>
+            <p className="mt-2 text-xs leading-5 text-muted-foreground">
+              {aiCoachUsageLabel}. Unlock unlimited coaching with Mindoku Pro.
+            </p>
+          </div>
+          <Button disabled={isAiCoachLoading} onClick={onAskAiCoach} type="button" variant="secondary">
+            {isAiCoachLoading ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Brain className="h-4 w-4" />
+            )}
+            Ask AI Coach
+          </Button>
+        </div>
+
+        {(aiCoachMessage || aiCoachError || isAiCoachLoading) && (
+          <div className="mt-4 rounded-md border border-primary/20 bg-primary/10 p-3 text-sm leading-6 text-muted-foreground">
+            {isAiCoachLoading
+              ? "Reading the deterministic mistake context..."
+              : aiCoachMessage ?? aiCoachError}
+          </div>
+        )}
       </motion.div>
 
       <motion.div className="grid gap-3 sm:grid-cols-3" variants={metricItem}>
@@ -762,12 +941,13 @@ function HighlightMetric({
   icon: ComponentType<{ className?: string }>;
   label: string;
   value: string;
-  tone: "primary" | "success" | "secondary";
+  tone: "primary" | "success" | "secondary" | "warm";
 }) {
   const toneClass = {
     primary: "border-primary/25 bg-primary/10 text-primary",
     success: "border-success/25 bg-success/10 text-success",
     secondary: "border-border bg-secondary text-secondary-foreground",
+    warm: "border-warning/25 bg-warning/10 text-warning",
   }[tone];
 
   return (

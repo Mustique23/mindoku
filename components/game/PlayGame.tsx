@@ -13,9 +13,16 @@ import { formatTime, GameTimer } from "@/components/game/GameTimer";
 import { GameStatusBar } from "@/components/game/GameStatusBar";
 import { NumberPad } from "@/components/game/NumberPad";
 import { SudokuBoard } from "@/components/game/SudokuBoard";
+import { UpgradeModal } from "@/components/marketing/UpgradeModal";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PageShell } from "@/components/ui/shell";
+import { createCellCoachContext } from "@/lib/ai/coachContext";
+import {
+  getAiCoachUsageStatus,
+  requestAiCoachWithUsage,
+  type AiCoachUsageStatus,
+} from "@/lib/ai/coachUsage";
 import {
   clearSavedPlayProgress,
   getSavedPlayProgress,
@@ -79,6 +86,19 @@ export function PlayGame() {
   const [restoredMessage, setRestoredMessage] = useState<string | null>(null);
   const [sessionSaveStatus, setSessionSaveStatus] = useState<GameSessionSaveStatus | null>(null);
   const [personalization, setPersonalization] = useState<ProfilePersonalization | null>(null);
+  const [aiCoachState, setAiCoachState] = useState<{
+    error: string | null;
+    isLoading: boolean;
+    message: string | null;
+  }>({
+    error: null,
+    isLoading: false,
+    message: null,
+  });
+  const [aiCoachUsage, setAiCoachUsage] = useState<AiCoachUsageStatus>(() =>
+    getAiCoachUsageStatus(false),
+  );
+  const [isCoachUpgradeOpen, setIsCoachUpgradeOpen] = useState(false);
 
   useEffect(() => {
     setMode("play");
@@ -132,6 +152,9 @@ export function PlayGame() {
     correctPlacements,
   });
   const streak = isComplete && typeof window !== "undefined" ? getDailyStreak().currentStreak : 0;
+  const aiCoachUsageLabel = personalization?.isPro
+    ? getAiCoachUsageStatus(true).label
+    : aiCoachUsage.label;
 
   useEffect(() => {
     if (
@@ -217,6 +240,7 @@ export function PlayGame() {
     setRestoredMessage(null);
     setSessionSaveStatus(null);
     setCoachState(null);
+    setAiCoachState({ error: null, isLoading: false, message: null });
     startNewPuzzle();
   }
 
@@ -233,7 +257,63 @@ export function PlayGame() {
   function handleResetGame() {
     clearSavedPlayProgress();
     setRestoredMessage(null);
+    setAiCoachState({ error: null, isLoading: false, message: null });
     resetGame();
+  }
+
+  function handleExplainSelectedCell() {
+    const explanation = explainSelectedCell(board, solution, selectedIndex);
+
+    setCoachState({
+      boardKey,
+      explanation,
+      puzzleId: currentPuzzle.id,
+    });
+
+    return explanation;
+  }
+
+  async function handleAskAiCoach() {
+    if (selectedIndex === null || isComplete) {
+      return;
+    }
+
+    const explanation = handleExplainSelectedCell();
+    const isPro = personalization?.isPro ?? false;
+    const context = createCellCoachContext({
+      board,
+      brainSharpness: result.brainScore,
+      deterministic: explanation,
+      difficulty: currentPuzzle.difficulty,
+      focusPlan: personalization?.focusPlan,
+      hintsUsed,
+      mistakes,
+      mode: "play",
+      selectedIndex,
+      trainingGoal: personalization?.trainingGoal,
+    });
+
+    setAiCoachState({ error: null, isLoading: true, message: null });
+
+    const response = await requestAiCoachWithUsage({
+      context,
+      isPro,
+    });
+
+    setAiCoachUsage(response.usage);
+
+    if (response.status === "limited") {
+      setAiCoachState({ error: null, isLoading: false, message: null });
+      setIsCoachUpgradeOpen(true);
+      return;
+    }
+
+    if (response.status === "fallback") {
+      setAiCoachState({ error: response.error, isLoading: false, message: null });
+      return;
+    }
+
+    setAiCoachState({ error: null, isLoading: false, message: response.message });
   }
 
   if (!hasResolvedInitialProgress && !hasGeneratedInitialPuzzle) {
@@ -273,6 +353,9 @@ export function PlayGame() {
           assistantRail={
             <motion.div variants={cardReveal}>
               <GameAssistantPanel
+                aiCoachError={aiCoachState.error}
+                aiCoachMessage={aiCoachState.message}
+                aiCoachUsageLabel={aiCoachUsageLabel}
                 coachExplanation={coachExplanation}
                 difficultyControl={
                   <DifficultySelector
@@ -288,13 +371,9 @@ export function PlayGame() {
                     ? `This cell is already filled with ${selectedCellValue}. Clear it to review candidates.`
                     : "Select an empty cell to inspect possible candidates."
                 }
-                onExplain={() =>
-                  setCoachState({
-                    boardKey,
-                    explanation: explainSelectedCell(board, solution, selectedIndex),
-                    puzzleId: currentPuzzle.id,
-                  })
-                }
+                isAiCoachLoading={aiCoachState.isLoading}
+                onAskAiCoach={handleAskAiCoach}
+                onExplain={handleExplainSelectedCell}
                 onUseHint={useHint}
                 sessionControls={<GameControls onNewPuzzle={handleNewPuzzle} onResetGame={handleResetGame} />}
                 statusLabel={isComplete ? "Complete" : "Active"}
@@ -389,6 +468,7 @@ export function PlayGame() {
         mistakeEvents={mistakeEvents}
         mistakes={mistakes}
         mode="play"
+        isPro={personalization?.isPro ?? false}
         onExplainMistake={(cellIndex) => {
           const explanationBoard = board.map((value, index) =>
             index === cellIndex ? null : value,
@@ -408,6 +488,11 @@ export function PlayGame() {
         streak={streak}
         subtitle="A clean Focus Mode session logged for speed, precision, and reasoning discipline."
         trainingGoal={personalization?.trainingGoal}
+      />
+      <UpgradeModal
+        isOpen={isCoachUpgradeOpen}
+        onClose={() => setIsCoachUpgradeOpen(false)}
+        source="coach"
       />
     </PageShell>
   );

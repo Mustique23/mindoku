@@ -1,6 +1,6 @@
 "use client";
 
-import { Brain, Crown, Lightbulb, ScanSearch, Sparkles } from "lucide-react";
+import { Brain, Crown, Lightbulb, Loader2, ScanSearch, Sparkles } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -9,17 +9,27 @@ import type { CoachExplanation } from "@/lib/sudoku/coach";
 import { cn } from "@/lib/utils";
 
 type AiCoachPanelProps = {
+  aiCoachError?: string | null;
+  aiCoachMessage?: string | null;
+  aiCoachUsageLabel?: string;
   explanation: CoachExplanation | null;
   hasSelectedCell: boolean;
+  isAiCoachLoading?: boolean;
   isComplete: boolean;
+  onAskAiCoach?: () => void;
   onExplain: () => void;
   onUseHint: () => void;
 };
 
 export function AiCoachPanel({
+  aiCoachError,
+  aiCoachMessage,
+  aiCoachUsageLabel,
   explanation,
   hasSelectedCell,
+  isAiCoachLoading,
   isComplete,
+  onAskAiCoach,
   onExplain,
   onUseHint,
 }: AiCoachPanelProps) {
@@ -44,9 +54,14 @@ export function AiCoachPanel({
       </CardHeader>
       <CardContent>
         <AiCoachContent
+          aiCoachError={aiCoachError}
+          aiCoachMessage={aiCoachMessage}
+          aiCoachUsageLabel={aiCoachUsageLabel}
           explanation={explanation}
           hasSelectedCell={hasSelectedCell}
+          isAiCoachLoading={isAiCoachLoading}
           isComplete={isComplete}
+          onAskAiCoach={onAskAiCoach}
           onExplain={onExplain}
           onUseHint={onUseHint}
         />
@@ -56,9 +71,14 @@ export function AiCoachPanel({
 }
 
 export function AiCoachContent({
+  aiCoachError,
+  aiCoachMessage,
+  aiCoachUsageLabel = "3 free AI coaching sessions today",
   explanation,
   hasSelectedCell,
+  isAiCoachLoading = false,
   isComplete,
+  onAskAiCoach,
   onExplain,
   onUseHint,
 }: AiCoachPanelProps) {
@@ -83,11 +103,44 @@ export function AiCoachContent({
         </div>
       )}
 
+      {(aiCoachMessage || aiCoachError || isAiCoachLoading) && (
+        <div className="rounded-md border border-primary/25 bg-primary/10 p-3">
+          <div className="flex items-center gap-2 text-sm font-medium text-primary">
+            {isAiCoachLoading ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Brain className="h-4 w-4" />
+            )}
+            AI Coach
+          </div>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">
+            {isAiCoachLoading
+              ? "Reading the deterministic scan..."
+              : aiCoachMessage ?? aiCoachError}
+          </p>
+        </div>
+      )}
+
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
         <Button disabled={!hasSelectedCell || isComplete} onClick={onExplain} type="button">
           <ScanSearch className="h-4 w-4" />
           Explain
         </Button>
+        {onAskAiCoach && (
+          <Button
+            disabled={!hasSelectedCell || isComplete || isAiCoachLoading}
+            onClick={onAskAiCoach}
+            type="button"
+            variant="secondary"
+          >
+            {isAiCoachLoading ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Brain className="h-4 w-4" />
+            )}
+            Ask AI Coach
+          </Button>
+        )}
         <Button disabled={isComplete} onClick={onUseHint} type="button" variant="outline">
           <Lightbulb className="h-5 w-5" />
           Use hint instead
@@ -95,7 +148,7 @@ export function AiCoachContent({
       </div>
 
       <div className="text-xs leading-5 text-muted-foreground">
-        Free explanation limits and Pro unlimited coaching can plug in here later.
+        {aiCoachUsageLabel}. Unlock unlimited coaching with Mindoku Pro.
       </div>
     </div>
   );

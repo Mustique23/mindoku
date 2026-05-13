@@ -498,7 +498,16 @@ export function ProfileExperience() {
                 <div className="mt-5 grid gap-3">
                   <FocusPatternRow icon={Clock3} label="Average solve time" value={formatTime(trainingStats.averageSolveTime)} />
                   <FocusPatternRow icon={TriangleAlert} label="Total mistakes" value={trainingStats.totalMistakes.toString()} />
-                  <FocusPatternRow icon={Flame} label="Current streak" value={`${trainingStats.currentStreak}d`} />
+                  <FocusPatternRow
+                    icon={Flame}
+                    label="Current streak"
+                    tone="warm"
+                    value={
+                      trainingStats.currentStreak > 0
+                        ? `${trainingStats.currentStreak}d`
+                        : "Start"
+                    }
+                  />
                   <FocusPatternRow icon={Sparkles} label="Most played difficulty" value={trainingStats.mostPlayedDifficulty} />
                   <FocusPatternRow icon={MapPinned} label="Current city" value={profile.city} />
                   <FocusPatternRow
@@ -792,19 +801,28 @@ function ProfileMetric({
 function FocusPatternRow({
   icon: Icon,
   label,
+  tone = "default",
   value,
 }: {
   icon: typeof Brain;
   label: string;
+  tone?: "default" | "warm";
   value: string;
 }) {
   return (
-    <div className="flex items-center justify-between gap-4 rounded-md border border-border/70 bg-background/45 px-3 py-2">
+    <div
+      className={cn(
+        "flex items-center justify-between gap-4 rounded-md border px-3 py-2",
+        tone === "warm"
+          ? "border-warning/25 bg-warning/10 shadow-[inset_0_0_20px_rgb(245_158_11_/_0.04)]"
+          : "border-border/70 bg-background/45",
+      )}
+    >
       <div className="flex items-center gap-2 text-sm text-muted-foreground">
-        <Icon className="h-4 w-4 text-primary" />
+        <Icon className={cn("h-4 w-4", tone === "warm" ? "text-warning" : "text-primary")} />
         {label}
       </div>
-      <div className="text-sm font-medium">{value}</div>
+      <div className={cn("text-sm font-medium", tone === "warm" && "text-warning")}>{value}</div>
     </div>
   );
 }
